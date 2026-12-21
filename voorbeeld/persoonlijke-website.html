@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanne de Vries — Senior Marketing Manager</title>
+<meta name="description" content="CV en portfolio van Sanne de Vries, Senior Marketing Manager gespecialiseerd in merkstrategie, growth en data-gedreven marketing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314203a'/%3E%3Ctext x='50%25' y='54%25' font-family='Georgia,serif' font-size='26' fill='%23b08d4c' text-anchor='middle' dominant-baseline='middle'%3ESV%3C/text%3E%3C/svg%3E">
+<style>
+  /* ============================================================
+     SANNE DE VRIES — CV WEBSITE
+     Kleuren pas je aan in :root. Alle content staat in de HTML.
+     ============================================================ */
+  :root{
+    --ink:#14203a;
+    --ink-soft:#243354;
+    --paper:#f8f6f1;
+    --paper-2:#f0ece3;
+    --card:#ffffff;
+    --gold:#b08d4c;
+    --gold-light:#d6bd8a;
+    --muted:#68707e;
+    --line:rgba(20,32,58,.12);
+    --shadow:0 24px 60px -24px rgba(20,32,58,.35);
+    --serif:Georgia,"Times New Roman",serif;
+    --sans:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    --radius:20px;
+    --maxw:1180px;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html{ scroll-behavior:smooth; scroll-padding-top:90px; }
+  body{
+    font-family:var(--sans);
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  img,svg{ display:block; }
+  a{ color:inherit; text-decoration:none; }
+  ::selection{ background:rgba(176,141,76,.28); }
+
+  .wrap{ width:min(var(--maxw), calc(100% - 48px)); margin-inline:auto; }
+
+  /* ---------- Scroll progress ---------- */
+  .progress{
+    position:fixed; inset:0 auto auto 0; height:2px; width:0%;
+    background:linear-gradient(90deg,var(--gold),var(--gold-light));
+    z-index:120; transition:width .1s linear;
+  }
+
+  /* ---------- Navigatie ---------- */
+  .nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:24px;
+    padding:22px max(24px, calc((100% - var(--maxw)) / 2));
+    transition:padding .3s ease, background .3s ease, box-shadow .3s ease, backdrop-filter .3s ease;
+  }
+  .nav.scrolled{
+    padding-block:12px;
+    background:rgba(248,246,241,.82);
+    backdrop-filter:blur(14px) saturate(140%);
+    box-shadow:0 1px 0 var(--line);
+  }
+  .brand{
+    font-family:var(--serif); font-size:1.45rem; letter-spacing:.02em; font-weight:700;
+    display:flex; align-items:baseline; gap:1px;
+  }
+  .brand span{ color:var(--gold); }
+
+  .nav-links{ display:flex; align-items:center; gap:30px; }
+  .nav-links a{
+    position:relative; font-size:.78rem; font-weight:600; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--ink-soft); padding-block:6px;
+  }
+  .nav-links a::after{
+    content:""; position:absolute; left:0; bottom:0; height:1px; width:0;
+    background:var(--gold); transition:width .3s ease;
+  }
+  .nav-links a:hover::after,
+  .nav-links a.active::after{ width:100%; }
+  .nav-links a.active{ color:var(--ink); }
+
+  .nav-cta{ display:flex; align-items:center; gap:12px; }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    font-size:.82rem; font-weight:650; letter-spacing:.06em;
+    padding:14px 24px; border-radius:999px; border:1px solid transparent;
+    transition:transform .25s ease, box-shadow .25s ease, background .25s ease, color .25s ease, border-color .25s ease;
+    cursor:pointer; white-space:nowrap;
+  }
+  .btn svg{ width:15px; height:15px; }
+  .btn-primary{ background:var(--ink); color:#fff; }
+  .btn-primary:hover{ background:var(--ink-soft); transform:translateY(-2px); box-shadow:0 14px 28px -14px rgba(20,32,58,.6); }
+  .btn-gold{ background:var(--gold); color:#fff; }
+  .btn-gold:hover{ background:#9c7b3f; transform:translateY(-2px); box-shadow:0 14px 28px -14px rgba(176,141,76,.75); }
+  .btn-ghost{ border-color:var(--line); color:var(--ink); background:transparent; }
+  .btn-ghost:hover{ border-color:var(--ink); transform:translateY(-2px); }
+  .btn-sm{ padding:11px 18px; font-size:.75rem; }
+
+  .burger{
+    display:none; width:44px; height:44px; border:1px solid var(--line);
+    border-radius:50%; background:transparent; cursor:pointer;
+    align-items:center; justify-content:center; flex-direction:column; gap:5px;
+  }
+  .burger span{ display:block; width:18px; height:1.5px; background:var(--ink); transition:.3s ease; }
+  .burger.open span:nth-child(1){ transform:translateY(6.5px) rotate(45deg); }
+  .burger.open span:nth-child(2){ opacity:0; }
+  .burger.open span:nth-child(3){ transform:translateY(-6.5px) rotate(-45deg); }
+
+  .mobile-menu{
+    position:fixed; inset:0; z-index:99; background:var(--paper);
+    display:flex; flex-direction:column; justify-content:center; gap:6px;
+    padding:0 32px; transform:translateY(-100%); transition:transform .45s cubic-bezier(.7,0,.2,1);
+  }
+  .mobile-menu.open{ transform:translateY(0); }
+  .mobile-menu a{
+    font-family:var(--serif); font-size:2rem; padding:10px 0; border-bottom:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .mobile-menu a small{ font-family:var(--sans); font-size:.7rem; letter-spacing:.2em; color:var(--gold); }
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative; padding:150px 0 0;
+    background:
+      radial-gradient(900px 520px at 82% 8%, rgba(176,141,76,.14), transparent 60%),
+      radial-gradient(700px 500px at 8% 30%, rgba(20,32,58,.06), transparent 60%),
+      var(--paper);
+    overflow:hidden;
+  }
+  .hero::before{
+    content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
+    background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg,var(--line) 1px, transparent 1px);
+    background-size:80px 80px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, #000 20%, transparent 75%);
+  }
+  .hero-grid{
+    position:relative; display:grid; grid-template-columns:1.15fr .85fr;
+    gap:60px; align-items:center; padding-bottom:70px;
+  }
+
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:12px;
+    font-size:.72rem; font-weight:700; letter-spacing:.26em; text-transform:uppercase;
+    color:var(--gold); margin-bottom:26px;
+  }
+  .eyebrow::before{ content:""; width:34px; height:1px; background:var(--gold); }
+
+  .hero h1{
+    font-family:var(--serif); font-weight:400;
+    font-size:clamp(3.4rem, 8.4vw, 6.6rem);
+    line-height:.92; letter-spacing:-.025em; color:var(--ink);
+  }
+  .hero h1 em{
+    display:block; font-style:italic; color:var(--gold);
+    padding-left:.06em;
+  }
+  .hero .lede{
+    max-width:46ch; margin-top:30px;
+    font-size:clamp(1rem, 1.4vw, 1.12rem); color:var(--muted);
+  }
+  .hero .actions{ display:flex; flex-wrap:wrap; gap:12px; margin-top:34px; }
+  .hero .meta{
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px;
+    margin-top:30px; font-size:.8rem; color:var(--muted); letter-spacing:.04em;
+  }
+  .meta .dot{ width:5px; height:5px; border-radius:50%; background:var(--gold); display:inline-block; margin-right:8px; vertical-align:middle; }
+  .meta .avail{ display:inline-flex; align-items:center; color:var(--ink-soft); font-weight:600; }
+  .meta .avail i{
+    width:7px; height:7px; border-radius:50%; background:#3f9d63; margin-right:8px;
+    box-shadow:0 0 0 4px rgba(63,157,99,.16); animation:pulse 2.6s infinite;
+  }
+  @keyframes pulse{ 50%{ box-shadow:0 0 0 7px rgba(63,157,99,0); } }
+
+  /* Hero-visual */
+  .hero-art{ position:relative; justify-self:end; width:min(100%, 380px); }
+  .portrait{
+    position:relative; aspect-ratio:4/5; border-radius:200px 200px 24px 24px;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #233a63 0%, var(--ink) 55%, #0d1729 100%);
+    box-shadow:var(--shadow);
+    overflow:hidden; display:flex; align-items:center; justify-content:center;
+  }
+  .portrait::before{
+    content:""; position:absolute; inset:18px; border:1px solid rgba(214,189,138,.22);
+    border-radius:182px 182px 16px 16px;
+  }
+  .portrait::after{
+    content:""; position:absolute; width:340px; height:340px; border-radius:50%;
+    background:radial-gradient(circle, rgba(176,141,76,.28), transparent 65%);
+    top:-70px; right:-90px;
+  }
+  .portrait .initials{
+    font-family:var(--serif); font-size:clamp(5rem, 12vw, 8rem);
+    color:transparent; -webkit-text-stroke:1px rgba(214,189,138,.55);
+    letter-spacing:.04em; line-height:1;
+  }
+  .portrait .tag{
+    position:absolute; bottom:26px; left:0; right:0; text-align:center;
+    font-size:.66rem; letter-spacing:.3em; text-transform:uppercase; color:rgba(248,246,241,.62);
+  }
+  .float-card{
+    position:absolute; left:-34px; bottom:58px;
+    background:rgba(248,246,241,.92); backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.7); border-radius:16px;
+    padding:16px 20px; box-shadow:0 20px 40px -20px rgba(20,32,58,.45);
+    animation:float 7s ease-in-out infinite;
+  }
+  .float-card strong{ display:block; font-family:var(--serif); font-size:1.9rem; line-height:1; color:var(--ink); }
+  .float-card span{ font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  .float-badge{
+    position:absolute; top:34px; right:-26px;
+    background:var(--gold); color:#fff; border-radius:50%;
+    width:98px; height:98px; display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:.6rem; letter-spacing:.16em; text-transform:uppercase; line-height:1.5;
+    box-shadow:0 18px 34px -14px rgba(176,141,76,.8);
+    transform:rotate(8deg); animation:float 6s ease-in-out infinite reverse;
+  }
+  @keyframes float{ 50%{ transform:translateY(-10px); } }
+  .float-badge{ animation-name:floatBadge; }
+  @keyframes floatBadge{ 0%,100%{ transform:rotate(8deg) translateY(0); } 50%{ transform:rotate(8deg) translateY(-8px); } }
+
+  /* ---------- Stats ---------- */
+  .stats{
+    position:relative; border-top:1px solid var(--line);
+    display:grid; grid-template-columns:repeat(4,1fr);
+  }
+  .stat{ padding:30px 0 32px; display:flex; align-items:baseline; gap:14px; }
+  .stat + .stat{ border-left:1px solid var(--line); padding-left:32px; }
+  .stat b{ font-family:var(--serif); font-size:clamp(1.8rem,3vw,2.5rem); font-weight:400; line-height:1; color:var(--ink); }
+  .stat span{ font-size:.74rem; letter-spacing:.13em; text-transform:uppercase; color:var(--muted); line-height:1.5; }
+
+  /* ---------- Marquee ---------- */
+  .marquee{
+    border-block:1px solid var(--line); background:var(--paper-2);
+    overflow:hidden; padding:14px 0; user-select:none;
+  }
+  .marquee-track{ display:flex; gap:48px; width:max-content; animation:scroll 34s linear infinite; }
+  .marquee:hover .marquee-track{ animation-play-state:paused; }
+  .marquee span{
+    display:inline-flex; align-items:center; gap:48px;
+    font-size:.72rem; font-weight:600; letter-spacing:.22em; text-transform:uppercase; color:var(--muted);
+    white-space:nowrap;
+  }
+  .marquee span::after{ content:"◆"; color:var(--gold); font-size:.5rem; }
+  @keyframes scroll{ to{ transform:translateX(-50%); } }
+
+  /* ---------- Secties ---------- */
+  section.block{ padding:104px 0; position:relative; }
+  .section-head{
+    display:grid; grid-template-columns:220px 1fr; gap:40px; align-items:start;
+    margin-bottom:56px;
+  }
+  .kicker{
+    display:flex; align-items:center; gap:14px;
+    font-size:.7rem; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:var(--gold);
+    padding-top:10px;
+  }
+  .kicker i{ font-family:var(--serif); font-style:normal; color:rgba(20,32,58,.28); font-size:.95rem; letter-spacing:0; }
+  .section-head h2{
+    font-family:var(--serif); font-weight:400; font-size:clamp(2rem, 4vw, 3.2rem);
+    line-height:1.08; letter-spacing:-.02em; color:var(--ink);
+  }
+  .section-head h2 em{ font-style:italic; color:var(--gold); }
+  .section-head p{ margin-top:16px; max-width:56ch; color:var(--muted); }
+
+  /* ---------- Over mij ---------- */
+  .about-grid{ display:grid; grid-template-columns:220px 1fr; gap:40px; }
+  .about-body{ display:grid; grid-template-columns:1.25fr .75fr; gap:56px; }
+  .about-body p{ color:#3f4a5d; font-size:1.02rem; }
+  .about-body p + p{ margin-top:18px; }
+  .about-body strong{ color:var(--ink); font-weight:650; }
+  .about-facts{ display:flex; flex-direction:column; gap:0; border-top:1px solid var(--line); }
+  .fact{ padding:16px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:16px; align-items:baseline; }
+  .fact span{ font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  .fact b{ font-family:var(--serif); font-weight:400; font-size:1.02rem; color:var(--ink); text-align:right; }
+
+  /* ---------- Ervaring ---------- */
+  .experience{ display:flex; flex-direction:column; }
+  .job{
+    display:grid; grid-template-columns:220px 1fr; gap:40px;
+    padding:34px 0; border-top:1px solid var(--line);
+    position:relative;
+  }
+  .job:last-child{ border-bottom:1px solid var(--line); }
+  .job::before{
+    content:""; position:absolute; left:-1px; top:-1px; width:0; height:1px;
+    background:var(--gold); transition:width .5s ease;
+  }
+  .job:hover::before{ width:120px; }
+  .job-when{ font-size:.78rem; letter-spacing:.1em; color:var(--muted); padding-top:6px; }
+  .job-when b{ display:block; font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); font-weight:700; margin-bottom:6px; }
+  .job-main h3{
+    font-family:var(--serif); font-weight:400; font-size:clamp(1.35rem,2.2vw,1.75rem);
+    letter-spacing:-.01em; line-height:1.2;
+  }
+  .job-company{ font-size:.82rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--gold); margin-top:6px; }
+  .job-main ul{ list-style:none; margin-top:16px; display:flex; flex-direction:column; gap:8px; }
+  .job-main li{ position:relative; padding-left:20px; color:#465164; font-size:.95rem; }
+  .job-main li::before{
+    content:""; position:absolute; left:0; top:.62em; width:7px; height:1px; background:var(--gold);
+  }
+  .job-tags{ display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+  .tag{
+    font-size:.68rem; letter-spacing:.08em; padding:5px 11px; border-radius:999px;
+    background:rgba(176,141,76,.09); color:#8a6c35; border:1px solid rgba(176,141,76,.22);
+  }
+
+  /* ---------- Vaardigheden ---------- */
+  .skills-wrap{ background:var(--ink); color:#e8ebf1; position:relative; overflow:hidden; }
+  .skills-wrap::before{
+    content:""; position:absolute; width:600px; height:600px; border-radius:50%;
+    background:radial-gradient(circle, rgba(176,141,76,.18), transparent 65%);
+    top:-260px; right:-160px;
+  }
+  .skills-wrap .section-head h2{ color:#f4f1ea; }
+  .skills-wrap .kicker{ color:var(--gold-light); }
+  .skills-wrap .kicker i{ color:rgba(255,255,255,.22); }
+  .skills-wrap .section-head p{ color:rgba(232,235,241,.62); }
+  .skills-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.1); border-radius:var(--radius); overflow:hidden; }
+  .skill-card{ background:#182747; padding:34px 30px; transition:background .35s ease; }
+  .skill-card:hover{ background:#1c2d52; }
+  .skill-card .icon{
+    width:42px; height:42px; border-radius:50%; border:1px solid rgba(214,189,138,.4);
+    display:flex; align-items:center; justify-content:center; margin-bottom:22px; color:var(--gold-light);
+  }
+  .skill-card .icon svg{ width:18px; height:18px; }
+  .skill-card h3{ font-family:var(--serif); font-weight:400; font-size:1.35rem; margin-bottom:14px; color:#f4f1ea; }
+  .skill-card ul{ list-style:none; display:flex; flex-direction:column; gap:8px; }
+  .skill-card li{ font-size:.9rem; color:rgba(232,235,241,.72); padding-left:16px; position:relative; }
+  .skill-card li::before{ content:"—"; position:absolute; left:0; color:var(--gold); font-size:.8rem; }
+
+  .tools-row{ display:flex; flex-wrap:wrap; gap:10px; margin-top:34px; }
+  .tool{
+    font-size:.72rem; letter-spacing:.1em; text-transform:uppercase;
+    padding:9px 16px; border-radius:999px; border:1px solid rgba(255,255,255,.16);
+    color:rgba(232,235,241,.8);
+  }
+
+  /* ---------- Opleiding ---------- */
+  .edu-grid{ display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-bottom:40px; }
+  .edu-card{ background:var(--card); padding:34px; }
+  .edu-card .year{ font-size:.72rem; letter-spacing:.18em; color:var(--gold); font-weight:700; }
+  .edu-card h3{ font-family:var(--serif); font-weight:400; font-size:1.4rem; margin:10px 0 4px; }
+  .edu-card p{ font-size:.9rem; color:var(--muted); }
+  .edu-card .honour{ display:inline-block; margin-top:14px; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:#8a6c35; background:rgba(176,141,76,.1); padding:4px 10px; border-radius:999px; }
+
+  .cert-head{ display:flex; align-items:center; gap:18px; margin-bottom:18px; }
+  .cert-head h3{ font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
+  .cert-head::after{ content:""; height:1px; flex:1; background:var(--line); }
+  .certs{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .cert{
+    display:flex; align-items:center; gap:14px; padding:16px 18px;
+    border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.5);
+    font-size:.88rem; color:var(--ink-soft);
+  }
+  .cert svg{ width:16px; height:16px; color:var(--gold); flex:0 0 16px; }
+
+  /* ---------- Contact ---------- */
+  .contact{ background:var(--ink); color:#eef1f6; position:relative; overflow:hidden; padding:110px 0 60px; }
+  .contact::before{
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(800px 500px at 85% 10%, rgba(176,141,76,.2), transparent 60%);
+  }
+  .contact-inner{ position:relative; display:grid; grid-template-columns:1.2fr .8fr; gap:60px; align-items:end; }
+  .contact h2{
+    font-family:var(--serif); font-weight:400; font-size:clamp(2.4rem,5.5vw,4.4rem);
+    line-height:1.02; letter-spacing:-.02em; margin:18px 0 22px;
+  }
+  .contact h2 em{ font-style:italic; color:var(--gold-light); }
+  .contact p{ color:rgba(238,241,246,.66); max-width:44ch; }
+  .contact .eyebrow{ color:var(--gold-light); }
+  .contact .eyebrow::before{ background:var(--gold-light); }
+
+  .email-link{
+    display:inline-block; margin-top:30px;
+    font-family:var(--serif); font-size:clamp(1.3rem,2.6vw,1.9rem); color:#fff;
+    border-bottom:1px solid rgba(255,255,255,.28); padding-bottom:6px;
+    transition:border-color .3s ease, color .3s ease;
+  }
+  .email-link:hover{ border-color:var(--gold-light); color:var(--gold-light); }
+
+  .contact-card{
+    border:1px solid rgba(255,255,255,.14); border-radius:var(--radius);
+    padding:30px; backdrop-filter:blur(8px); background:rgba(255,255,255,.03);
+  }
+  .contact-card .row{ display:flex; justify-content:space-between; gap:18px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,.1); font-size:.86rem; }
+  .contact-card .row:last-of-type{ border-bottom:0; }
+  .contact-card .row span{ color:rgba(238,241,246,.5); font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; }
+  .contact-card .row a:hover{ color:var(--gold-light); }
+  .contact-card .btn{ width:100%; margin-top:20px; }
+
+  .footer{
+    position:relative; margin-top:80px; padding-top:26px; border-top:1px solid rgba(255,255,255,.1);
+    display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px;
+    font-size:.72rem; letter-spacing:.06em; color:rgba(238,241,246,.42);
+  }
+  .footer a:hover{ color:var(--gold-light); }
+
+  /* ---------- Reveal ---------- */
+  .reveal{ opacity:0; transform:translateY(26px); transition:opacity .8s cubic-bezier(.2,.6,.2,1), transform .8s cubic-bezier(.2,.6,.2,1); }
+  .reveal.in{ opacity:1; transform:none; }
+  .reveal.d1{ transition-delay:.08s; }
+  .reveal.d2{ transition-delay:.16s; }
+  .reveal.d3{ transition-delay:.24s; }
+
+  @media (prefers-reduced-motion:reduce){
+    html{ scroll-behavior:auto; }
+    *,*::before,*::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+    .reveal{ opacity:1; transform:none; }
+  }
+
+  /* ---------- Responsief ---------- */
+  @media (max-width:1000px){
+    .nav-links{ display:none; }
+    .burger{ display:flex; }
+    .hero-grid{ grid-template-columns:1fr; gap:50px; }
+    .hero-art{ justify-self:start; width:min(100%,320px); margin-inline:auto; }
+    .about-body{ grid-template-columns:1fr; gap:36px; }
+    .skills-grid{ grid-template-columns:1fr; }
+    .contact-inner{ grid-template-columns:1fr; align-items:start; }
+  }
+  @media (max-width:760px){
+    .wrap{ width:calc(100% - 36px); }
+    .nav{ padding:16px 18px; }
+    .nav-cta .btn{ display:none; }
+    .hero{ padding-top:120px; }
+    .hero-grid{ padding-bottom:56px; }
+    .float-card{ left:-8px; bottom:24px; }
+    .float-badge{ right:-6px; width:82px; height:82px; font-size:.54rem; }
+    .stats{ grid-template-columns:1fr 1fr; }
+    .stat{ padding:22px 0; }
+    .stat + .stat{ border-left:0; padding-left:0; }
+    .stat:nth-child(even){ border-left:1px solid var(--line); padding-left:20px; }
+    .stat:nth-child(n+3){ border-top:1px solid var(--line); }
+    section.block{ padding:76px 0; }
+    .section-head, .about-grid, .job{ grid-template-columns:1fr; gap:18px; }
+    .section-head{ margin-bottom:36px; }
+    .job{ padding:28px 0; }
+    .job-when{ padding-top:0; }
+    .edu-grid, .certs{ grid-template-columns:1fr; }
+    .edu-card{ padding:26px; }
+    .contact{ padding:80px 0 44px; }
+  }
+
+  /* ---------- Print ---------- */
+  @media print{
+    .nav,.progress,.burger,.mobile-menu,.marquee,.hero-art,.actions,.float-card,.float-badge,.footer{ display:none !important; }
+    body{ background:#fff; }
+    .hero{ padding-top:0; }
+    section.block{ padding:30px 0; break-inside:avoid; }
+    .skills-wrap,.contact{ background:#fff; color:#000; }
+    .skill-card{ background:#fff; color:#000; border:1px solid #ddd; }
+    .skills-wrap .section-head h2,.skill-card h3{ color:#000; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<!-- ===================== NAVIGATIE ===================== -->
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Sanne de Vries — naar boven">SV<span>.</span></a>
+
+  <nav class="nav-links" aria-label="Hoofdnavigatie">
+    <a href="#over">Over mij</a>
+    <a href="#ervaring">Ervaring</a>
+    <a href="#vaardigheden">Vaardigheden</a>
+    <a href="#opleiding">Opleiding</a>
+    <a href="#contact">Contact</a>
+  </nav>
+
+  <div class="nav-cta">
+    <a class="btn btn-primary btn-sm" href="sanne-de-vries-cv.pdf" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      Download CV
+    </a>
+    <button class="burger" id="burger" aria-label="Menu openen" aria-expanded="false" aria-controls="mobileMenu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+  <a href="#over">Over mij <small>01</small></a>
+  <a href="#ervaring">Ervaring <small>02</small></a>
+  <a href="#vaardigheden">Vaardigheden <small>03</small></a>
+  <a href="#opleiding">Opleiding <small>04</small></a>
+  <a href="#contact">Contact <small>05</small></a>
+  <a href="sanne-de-vries-cv.pdf" download style="font-family:var(--sans);font-size:1rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);border:0;margin-top:18px;">Download CV (PDF) ↓</a>
+</div>
+
+<main id="top">
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Curriculum Vitae · 2026</p>
+          <h1>Sanne <em>de Vries</em></h1>
+          <p class="lede">
+            Senior Marketing Manager met een scherp oog voor merk, een liefde voor data
+            en ruim acht jaar ervaring in het bouwen aan merken die meetbaar groeien.
+          </p>
+          <div class="actions">
+            <a class="btn btn-gold" href="#ervaring">
+              Bekijk mijn ervaring
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="sanne-de-vries-cv.pdf" download>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+              Download PDF
+            </a>
+          </div>
+          <p class="meta">
+            <span><span class="dot"></span>Amsterdam, Nederland</span>
+            <span class="avail"><i></i>Beschikbaar per direct</span>
+          </p>
+        </div>
+
+        <div class="hero-art">
+          <div class="portrait">
+            <span class="initials">SV</span>
+            <span class="tag">Brand · Growth · Strategy</span>
+          </div>
+          <div class="float-card">
+            <strong>8+</strong>
+            <span>jaar ervaring</span>
+          </div>
+          <div class="float-badge">Open to<br>new things</div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>8+</b><span>jaar in<br>marketing</span></div>
+        <div class="stat"><b>€2,4M</b><span>budget<br>beheerd</span></div>
+        <div class="stat"><b>4,2×</b><span>gemiddelde<br>ROI</span></div>
+        <div class="stat"><b>15+</b><span>merken<br>geholpen</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Marquee -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>Merkstrategie</span><span>Growth Marketing</span><span>Content &amp; SEO</span><span>Performance</span><span>Data-analyse</span><span>Teamleiding</span><span>Positionering</span><span>Stakeholdermanagement</span>
+      <span>Merkstrategie</span><span>Growth Marketing</span><span>Content &amp; SEO</span><span>Performance</span><span>Data-analyse</span><span>Teamleiding</span><span>Positionering</span><span>Stakeholdermanagement</span>
+    </div>
+  </div>
+
+  <!-- ===================== OVER MIJ ===================== -->
+  <section class="block" id="over">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="kicker"><i>01</i> Over mij</p>
+        <div>
+          <h2>Strategie met <em>resultaat.</em></h2>
+          <p>Ik verbind merk en commercie: een helder verhaal aan de voorkant, harde cijfers aan de achterkant.</p>
+        </div>
+      </div>
+
+      <div class="about-grid">
+        <div></div>
+        <div class="about-body">
+          <div class="reveal">
+            <p>
+              Ik ben Sanne, marketingmanager in Amsterdam. De afgelopen acht jaar heb ik merken
+              helpen groeien — van ambitieuze scale-ups tot gevestigde namen in retail, tech en finance.
+              Mijn kracht zit in het <strong>vertalen van een merkvisie naar een concreet plan</strong>
+              dat teams daadwerkelijk kunnen uitvoeren.
+            </p>
+            <p>
+              Ik werk graag op het snijvlak van creatie en analyse: een campagne die raakt én
+              aantoonbaar bijdraagt aan omzet. Daarbij neem ik mensen mee, bouw ik sterke
+              samenwerkingen en durf ik keuzes te maken. <strong>Minder ruis, meer richting.</strong>
+            </p>
+            <p>
+              Buiten werktijd ben ik mentor bij Female Tech Leaders en fotografeer ik graag.
+              Nieuwsgierig, direct en altijd op zoek naar de volgende stap.
+            </p>
+          </div>
+
+          <aside class="about-facts reveal d1">
+            <div class="fact"><span>Locatie</span><b>Amsterdam</b></div>
+            <div class="fact"><span>Rol</span><b>Senior Marketing Manager</b></div>
+            <div class="fact"><span>Specialisatie</span><b>Brand &amp; Growth</b></div>
+            <div class="fact"><span>Talen</span><b>NL · EN · DE</b></div>
+            <div class="fact"><span>Status</span><b>Beschikbaar</b></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ERVARING ===================== -->
+  <section class="block" id="ervaring" style="padding-top:0;">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="kicker"><i>02</i> Werkervaring</p>
+        <div>
+          <h2>Waar ik het <em>verschil</em> maakte.</h2>
+          <p>Rollen waarin strategie, leiderschap en resultaat samenkwamen.</p>
+        </div>
+      </div>
+
+      <div class="experience">
+
+        <article class="job reveal">
+          <div class="job-when"><b>2021 — heden</b>Amsterdam</div>
+          <div class="job-main">
+            <h3>Senior Marketing Manager</h3>
+            <p class="job-company">Lumina Digital</p>
+            <ul>
+              <li>Leidde de volledige herpositionering van het merk, met +38% merkbekendheid en +24% gekwalificeerde leads binnen twaalf maanden.</li>
+              <li>Stuurde een team van zes marketeers aan en beheerde een budget van €2,4 mln met een gemiddelde ROI van 4,2×.</li>
+              <li>Ontwikkelde een data-gedreven kanaalstrategie (SEO, SEA, social) die de customer acquisition cost met 31% verlaagde.</li>
+            </ul>
+            <div class="job-tags"><span class="tag">Merkstrategie</span><span class="tag">Teamleiding</span><span class="tag">Growth</span></div>
+          </div>
+        </article>
+
+        <article class="job reveal">
+          <div class="job-when"><b>2017 — 2021</b>Rotterdam</div>
+          <div class="job-main">
+            <h3>Marketing Manager</h3>
+            <p class="job-company">Northwind Agency</p>
+            <ul>
+              <li>Ontwikkelde merk- en campagnestrategieën voor meer dan vijftien B2B- en B2C-klanten in retail, tech en finance.</li>
+              <li>Won drie strategische pitches en realiseerde €1,8 mln extra omzetgroei binnen bestaande accounts.</li>
+              <li>Bouwde een contentteam van vier specialisten op en introduceerde een gestandaardiseerde briefing- en rapportagecyclus.</li>
+            </ul>
+            <div class="job-tags"><span class="tag">Positionering</span><span class="tag">Content</span><span class="tag">Pitches</span></div>
+          </div>
+        </article>
+
+        <article class="job reveal">
+          <div class="job-when"><b>2015 — 2017</b>Utrecht</div>
+          <div class="job-main">
+            <h3>Digital Marketing Specialist</h3>
+            <p class="job-company">Bluebird Media</p>
+            <ul>
+              <li>Beheerde multichannel campagnes en structurele A/B-testen, met een conversiestijging van 22% tot gevolg.</li>
+              <li>Verantwoordelijk voor rapportage, attribution en optimalisatie van een maandbudget van €120.000.</li>
+            </ul>
+            <div class="job-tags"><span class="tag">Performance</span><span class="tag">A/B-testen</span><span class="tag">Analytics</span></div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VAARDIGHEDEN ===================== -->
+  <section class="block skills-wrap" id="vaardigheden">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="kicker"><i>03</i> Vaardigheden</p>
+        <div>
+          <h2>Wat ik <em>meebreng.</em></h2>
+          <p>Een mix van strategisch denken, analytische scherpte en leiderschap.</p>
+        </div>
+      </div>
+
+      <div class="skills-grid reveal">
+        <div class="skill-card">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 15 8.5 22 9.5l-5 5 1.2 7L12 18l-6.2 3.5L7 14.5l-5-5 7-1L12 2Z"/></svg>
+          </div>
+          <h3>Marketing</h3>
+          <ul>
+            <li>Merkstrategie &amp; positionering</li>
+            <li>Growth marketing</li>
+            <li>Content &amp; SEO</li>
+            <li>Performance marketing</li>
+            <li>Campagnemanagement</li>
+            <li>Copywriting</li>
+          </ul>
+        </div>
+
+        <div class="skill-card">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+          </div>
+          <h3>Data &amp; analyse</h3>
+          <ul>
+            <li>Google Analytics 4</li>
+            <li>Looker Studio</li>
+            <li>SQL &amp; rapportage</li>
+            <li>A/B-testen</li>
+            <li>Attribution</li>
+            <li>KPI-dashboards</li>
+          </ul>
+        </div>
+
+        <div class="skill-card">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+          </div>
+          <h3>Leiderschap</h3>
+          <ul>
+            <li>Teamleiding &amp; coaching</li>
+            <li>Stakeholdermanagement</li>
+            <li>Agile werken (Scrum)</li>
+            <li>Budgetverantwoordelijkheid</li>
+            <li>Cross-functioneel samenwerken</li>
+            <li>Presenteren &amp; overtuigen</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="tools-row reveal d1">
+        <span class="tool">HubSpot</span>
+        <span class="tool">Google Ads</span>
+        <span class="tool">Meta Ads</span>
+        <span class="tool">GA4</span>
+        <span class="tool">Semrush</span>
+        <span class="tool">Figma</span>
+        <span class="tool">Notion</span>
+        <span class="tool">Jira</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== OPLEIDING ===================== -->
+  <section class="block" id="opleiding">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="kicker"><i>04</i> Opleiding</p>
+        <div>
+          <h2>Een solide <em>fundament.</em></h2>
+          <p>Academische basis in marketing en bedrijfskunde, aangevuld met praktijkcertificaten.</p>
+        </div>
+      </div>
+
+      <div class="edu-grid reveal">
+        <div class="edu-card">
+          <span class="year">2013 — 2015</span>
+          <h3>MSc Marketing Management</h3>
+          <p>Erasmus Universiteit Rotterdam</p>
+          <span class="honour">Cum laude</span>
+        </div>
+        <div class="edu-card">
+          <span class="year">2010 — 2013</span>
+          <h3>BSc Bedrijfskunde</h3>
+          <p>Universiteit van Amsterdam</p>
+        </div>
+      </div>
+
+      <div class="cert-head reveal"><h3>Certificaten</h3></div>
+      <div class="certs reveal d1">
+        <div class="cert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="m8.2 13.9-1.7 7.1 5.5-3 5.5 3-1.7-7.1"/></svg>
+          Google Analytics 4 Certification · 2024
+        </div>
+        <div class="cert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="m8.2 13.9-1.7 7.1 5.5-3 5.5 3-1.7-7.1"/></svg>
+          HubSpot Inbound Marketing · 2023
+        </div>
+        <div class="cert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="m8.2 13.9-1.7 7.1 5.5-3 5.5 3-1.7-7.1"/></svg>
+          Google Ads Search &amp; Display · 2022
+        </div>
+        <div class="cert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="m8.2 13.9-1.7 7.1 5.5-3 5.5 3-1.7-7.1"/></svg>
+          Professional Scrum Product Owner I · 2021
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CONTACT ===================== -->
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <div class="contact-inner">
+        <div class="reveal">
+          <p class="eyebrow">Laten we kennismaken</p>
+          <h2>Klaar voor de<br><em>volgende stap.</em></h2>
+          <p>Heb je een rol of project waarin merk en groei samenkomen? Ik denk graag mee — een kop koffie of een videocall is genoeg om te beginnen.</p>
+          <a class="email-link" href="mailto:sanne.devries@email.nl">sanne.devries@email.nl</a>
+        </div>
+
+        <div class="contact-card reveal d1">
+          <div class="row"><span>Telefoon</span><a href="tel:+31612345678">+31 6 12 34 56 78</a></div>
+          <div class="row"><span>Locatie</span><a href="#">Amsterdam, NL</a></div>
+          <div class="row"><span>LinkedIn</span><a href="https://linkedin.com/in/sannedevries" target="_blank" rel="noopener">/in/sannedevries</a></div>
+          <div class="row"><span>Website</span><a href="#">sannedevries.nl</a></div>
+          <a class="btn btn-gold" href="mailto:sanne.devries@email.nl">
+            Stuur een e-mail
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span>© 2026 Sanne de Vries · CV &amp; portfolio</span>
+        <span>Ook beschikbaar als <a href="sanne-de-vries-cv.pdf" download style="text-decoration:underline;text-underline-offset:3px;">PDF</a> en <a href="sanne-de-vries-ats.html" style="text-decoration:underline;text-underline-offset:3px;">ATS-versie</a></span>
+        <a href="#top">Terug naar boven ↑</a>
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // ---------- Nav: achtergrond bij scroll ----------
+  const nav = document.getElementById('nav');
+  const progress = document.getElementById('progress');
+
+  function onScroll(){
+    const y = window.scrollY;
+    nav.classList.toggle('scrolled', y > 24);
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, { passive:true });
+  onScroll();
+
+  // ---------- Mobiel menu ----------
+  const burger = document.getElementById('burger');
+  const menu = document.getElementById('mobileMenu');
+
+  function closeMenu(){
+    burger.classList.remove('open');
+    menu.classList.remove('open');
+    burger.setAttribute('aria-expanded','false');
+    menu.setAttribute('aria-hidden','true');
+    document.body.style.overflow = '';
+  }
+  burger.addEventListener('click', () => {
+    const open = !menu.classList.contains('open');
+    burger.classList.toggle('open', open);
+    menu.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    menu.setAttribute('aria-hidden', String(!open));
+    document.body.style.overflow = open ? 'hidden' : '';
+  });
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeMenu(); });
+
+  // ---------- Reveal bij scrollen ----------
+  const revealEls = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window){
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting){
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold:.14, rootMargin:'0px 0px -40px 0px' });
+    revealEls.forEach(el => io.observe(el));
+  } else {
+    revealEls.forEach(el => el.classList.add('in'));
+  }
+
+  // ---------- Actieve navigatielink ----------
+  const sections = [...document.querySelectorAll('main section[id]')];
+  const links = [...document.querySelectorAll('.nav-links a')];
+
+  if ('IntersectionObserver' in window){
+    const spy = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + entry.target.id));
+      });
+    }, { rootMargin:'-45% 0px -50% 0px' });
+    sections.forEach(s => spy.observe(s));
+  }
+</script>
+</body>
+</html>

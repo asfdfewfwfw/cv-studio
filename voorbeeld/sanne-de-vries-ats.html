@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV — Sanne de Vries (ATS)</title>
+<style>
+  /* ============================================================
+     CV TEMPLATE — ATS-VRIENDELIJK (één kolom, A4)
+     Geen tabellen, geen tekstvakken, geen grafieken: recruiters-
+     systemen lezen dit feilloos. Bewerk simpelweg de tekst.
+     ============================================================ */
+  :root{
+    --navy:#13233c;
+    --gold:#b08d4c;
+    --ink:#202832;
+    --muted:#5a6472;
+    --line:#dfe3e8;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html{ background:#e9ecf0; }
+  body{
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    color:var(--ink);
+    font-size:9.4pt;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    padding:24px 0;
+  }
+
+  .page{
+    width:210mm;
+    min-height:297mm;
+    margin:0 auto;
+    background:#fff;
+    padding:16mm 19mm 14mm;
+    box-shadow:0 18px 50px rgba(19,35,60,.2);
+  }
+
+  /* ---------- Kop ---------- */
+  header{ padding-bottom:5mm; border-bottom:2px solid var(--navy); margin-bottom:6mm; }
+  .name{
+    font-size:26pt;
+    line-height:1.05;
+    letter-spacing:.01em;
+    color:var(--navy);
+    font-weight:650;
+  }
+  .role{
+    font-size:10pt;
+    letter-spacing:.13em;
+    text-transform:uppercase;
+    color:var(--gold);
+    font-weight:600;
+    margin-top:2mm;
+  }
+  .contact{
+    margin-top:3.2mm;
+    font-size:8.5pt;
+    color:var(--muted);
+    line-height:1.6;
+  }
+  .contact span{ white-space:nowrap; }
+  .contact .sep{ color:#b9c0ca; padding:0 1.4mm; }
+  .contact a{ color:var(--muted); text-decoration:none; }
+
+  /* ---------- Secties ---------- */
+  section{ margin-bottom:5.4mm; }
+  h2{
+    font-size:8.4pt;
+    font-weight:700;
+    letter-spacing:.2em;
+    text-transform:uppercase;
+    color:var(--navy);
+    padding-bottom:1.4mm;
+    border-bottom:1px solid var(--line);
+    margin-bottom:3mm;
+  }
+  h2 em{
+    font-style:normal;
+    color:var(--gold);
+    margin-right:2.4mm;
+  }
+
+  p{ color:#3c4654; }
+  .profile{ text-align:justify; hyphens:auto; }
+
+  /* ---------- Ervaring ---------- */
+  .job{ margin-bottom:3.6mm; page-break-inside:avoid; }
+  .job:last-child{ margin-bottom:0; }
+  .job-head{ display:flex; justify-content:space-between; align-items:baseline; gap:6mm; }
+  .job h3{ font-size:10pt; font-weight:650; color:var(--navy); }
+  .job-head .dates{ font-size:8.3pt; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .job .company{ font-size:8.8pt; font-weight:600; color:var(--gold); margin:.5mm 0 1.6mm; }
+  .job ul{ margin-left:4mm; }
+  .job li{ margin-bottom:.7mm; color:#3c4654; }
+
+  /* ---------- Opleiding ---------- */
+  .edu{ margin-bottom:2.6mm; page-break-inside:avoid; }
+  .edu:last-child{ margin-bottom:0; }
+  .edu-head{ display:flex; justify-content:space-between; align-items:baseline; gap:6mm; }
+  .edu strong{ font-size:9.6pt; color:var(--navy); font-weight:650; }
+  .edu .dates{ font-size:8.3pt; color:var(--muted); white-space:nowrap; }
+  .edu span.sub{ display:block; font-size:8.8pt; color:var(--muted); margin-top:.3mm; }
+
+  /* ---------- Vaardigheden ---------- */
+  .skill-row{ display:flex; gap:3mm; margin-bottom:1.4mm; font-size:9pt; }
+  .skill-row dt{ flex:0 0 30mm; font-weight:600; color:var(--navy); }
+  .skill-row dd{ color:#3c4654; }
+
+  .cert-list{ margin-left:4mm; }
+  .cert-list li{ margin-bottom:.6mm; }
+
+  /* ---------- Print ---------- */
+  @page{ size:A4; margin:0; }
+  @media print{
+    html,body{ background:#fff; padding:0; }
+    body{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .page{ width:210mm; height:297mm; min-height:0; margin:0; box-shadow:none; overflow:hidden; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ======================= KOP ======================= -->
+  <header>
+    <h1 class="name">Sanne de Vries</h1>
+    <p class="role">Senior Marketing Manager · Brand &amp; Growth</p>
+    <p class="contact">
+      <span>Amsterdam, Nederland</span><span class="sep">|</span>
+      <span>+31 6 12 34 56 78</span><span class="sep">|</span>
+      <span>sanne.devries@email.nl</span><span class="sep">|</span>
+      <span><a href="https://linkedin.com/in/sannedevries">linkedin.com/in/sannedevries</a></span><span class="sep">|</span>
+      <span><a href="https://sannedevries.nl">sannedevries.nl</a></span>
+    </p>
+  </header>
+
+  <!-- PROFIEL -->
+  <section>
+    <h2><em>01</em>Profiel</h2>
+    <p class="profile">
+      Resultaatgerichte marketingprofessional met ruim acht jaar ervaring in het opbouwen van sterke merken en het
+      realiseren van duurzame groei. Combineert strategisch inzicht met een hands-on mentaliteit en weet
+      cross-functionele teams mee te nemen in een heldere visie. Sterk in merkpositionering, data-gedreven
+      besluitvorming en het opschalen van campagnes die aantoonbaar bijdragen aan omzet.
+    </p>
+  </section>
+
+  <!-- WERKERVARING -->
+  <section>
+    <h2><em>02</em>Werkervaring</h2>
+
+    <div class="job">
+      <div class="job-head">
+        <h3>Senior Marketing Manager</h3>
+        <span class="dates">2021 — heden</span>
+      </div>
+      <p class="company">Lumina Digital · Amsterdam</p>
+      <ul>
+        <li>Leidde de volledige herpositionering van het merk, wat leidde tot +38% merkbekendheid en +24% gekwalificeerde leads binnen twaalf maanden.</li>
+        <li>Stuurde een team van zes marketeers aan en beheerde een budget van €2,4 mln met een gemiddelde ROI van 4,2×.</li>
+        <li>Ontwikkelde een data-gedreven kanaalstrategie (SEO, SEA, social) die de customer acquisition cost met 31% verlaagde.</li>
+      </ul>
+    </div>
+
+    <div class="job">
+      <div class="job-head">
+        <h3>Marketing Manager</h3>
+        <span class="dates">2017 — 2021</span>
+      </div>
+      <p class="company">Northwind Agency · Rotterdam</p>
+      <ul>
+        <li>Ontwikkelde merk- en campagnestrategieën voor meer dan vijftien B2B- en B2C-klanten in retail, tech en finance.</li>
+        <li>Won drie strategische pitches en realiseerde €1,8 mln extra omzetgroei binnen bestaande accounts.</li>
+        <li>Bouwde een contentteam van vier specialisten op en introduceerde een gestandaardiseerde briefing- en rapportagecyclus.</li>
+      </ul>
+    </div>
+
+    <div class="job">
+      <div class="job-head">
+        <h3>Digital Marketing Specialist</h3>
+        <span class="dates">2015 — 2017</span>
+      </div>
+      <p class="company">Bluebird Media · Utrecht</p>
+      <ul>
+        <li>Beheerde multichannel campagnes en structurele A/B-testen, met een conversiestijging van 22% tot gevolg.</li>
+        <li>Verantwoordelijk voor rapportage, attribution en optimalisatie van een maandbudget van €120.000.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- OPLEIDING -->
+  <section>
+    <h2><em>03</em>Opleiding</h2>
+
+    <div class="edu">
+      <div class="edu-head">
+        <strong>MSc Marketing Management</strong>
+        <span class="dates">2013 — 2015</span>
+      </div>
+      <span class="sub">Erasmus Universiteit Rotterdam · cum laude</span>
+    </div>
+
+    <div class="edu">
+      <div class="edu-head">
+        <strong>BSc Bedrijfskunde</strong>
+        <span class="dates">2010 — 2013</span>
+      </div>
+      <span class="sub">Universiteit van Amsterdam</span>
+    </div>
+  </section>
+
+  <!-- VAARDIGHEDEN -->
+  <section>
+    <h2><em>04</em>Vaardigheden</h2>
+    <dl>
+      <div class="skill-row">
+        <dt>Marketing</dt>
+        <dd>Merkstrategie, positionering, growth marketing, content &amp; SEO, performance marketing, campagnemanagement, copywriting.</dd>
+      </div>
+      <div class="skill-row">
+        <dt>Data &amp; analyse</dt>
+        <dd>Google Analytics 4, Looker Studio, SQL, A/B-testen, attribution, KPI-rapportage.</dd>
+      </div>
+      <div class="skill-row">
+        <dt>Leiderschap</dt>
+        <dd>Teamleiding, coaching, stakeholdermanagement, agile werken (Scrum), budgetverantwoordelijkheid.</dd>
+      </div>
+      <div class="skill-row">
+        <dt>Tools</dt>
+        <dd>HubSpot, Google Ads, Meta Ads, Semrush, Figma, Notion, Jira.</dd>
+      </div>
+      <div class="skill-row">
+        <dt>Talen</dt>
+        <dd>Nederlands (moedertaal), Engels (C2), Duits (B1).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- CERTIFICATEN -->
+  <section>
+    <h2><em>05</em>Certificaten</h2>
+    <ul class="cert-list">
+      <li>Google Analytics 4 Certification — Google, 2024</li>
+      <li>HubSpot Inbound Marketing — HubSpot Academy, 2023</li>
+      <li>Google Ads Search &amp; Display — Google, 2022</li>
+      <li>Professional Scrum Product Owner I — Scrum.org, 2021</li>
+    </ul>
+  </section>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV Studio — Maak een CV dat opvalt</title>
+<meta name="description" content="Gratis online CV-maker. Vul je gegevens in, kies een professioneel template en download je CV direct als PDF. Alles blijft in je eigen browser.">
+<meta name="theme-color" content="#14203a">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://asfdfewfwfw.github.io/cv-studio/">
+<meta property="og:title" content="CV Studio — Gratis CV-maker">
+<meta property="og:description" content="Vul je gegevens in, kies een template en download je CV als PDF. Gratis, offline en privacyvriendelijk.">
+<meta property="og:image" content="https://asfdfewfwfw.github.io/cv-studio/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://asfdfewfwfw.github.io/cv-studio/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314203a'/%3E%3Ctext x='50%25' y='55%25' font-family='Georgia,serif' font-size='24' fill='%23b08d4c' text-anchor='middle' dominant-baseline='middle'%3ECV%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<a class="skip-link" href="#editor">Direct naar het formulier</a>
+
+<!-- ===================== TOPBAR ===================== -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">CV</span>
+    <div>
+      <b>CV Studio</b>
+      <small>Jouw verhaal, professioneel op papier</small>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <span class="save-state" id="saveState" role="status" aria-live="polite"><i></i><span id="saveLabel">Opgeslagen</span></span>
+    <button type="button" class="btn btn-ghost" id="clearBtn" title="Alle gegevens wissen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      <span>Leegmaken</span>
+    </button>
+    <button type="button" class="btn btn-gold" id="pdfBtn" aria-label="Download PDF" title="Download je CV als PDF">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      <span>Download PDF</span>
+    </button>
+  </div>
+</header>
+
+<!-- Mobiele tabs -->
+<div class="mobile-tabs" id="mobileTabs" role="group" aria-label="Weergave">
+  <button type="button" data-view="edit" class="active" aria-pressed="true">Bewerken</button>
+  <button type="button" data-view="preview" aria-pressed="false">Voorbeeld</button>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div class="app" id="app" data-view="edit">
+
+  <!-- ---------- Editor ---------- -->
+  <aside class="editor" id="editor" aria-label="CV-gegevens" tabindex="-1"></aside>
+
+  <!-- ---------- Preview ---------- -->
+  <section class="preview-pane" aria-label="Live voorbeeld">
+    <div class="stage-head">
+      <span class="left"><i></i> Live voorbeeld</span>
+      <span class="page-info" id="pageInfo">A4 · 1 pagina</span>
+    </div>
+    <div class="stage" id="stage">
+      <div class="paper-wrap" id="paperWrap">
+        <div class="paper" id="paper"></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<noscript>
+  <div class="noscript">CV Studio heeft JavaScript nodig om je CV te maken. Schakel JavaScript in en herlaad de pagina.</div>
+</noscript>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ===================== PRINT-INSTRUCTIE ===================== -->
+<div class="modal" id="printModal" aria-hidden="true" inert>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="printTitle" aria-describedby="printStatus">
+    <h2 id="printTitle">Je CV als PDF</h2>
+    <p>In het printvenster dat nu opent:</p>
+    <p class="modal-status" id="printStatus">Je CV past op één A4.</p>
+    <ol>
+      <li>Kies als bestemming <b>Opslaan als PDF</b>.</li>
+      <li>Kies papierformaat <b>A4</b> en marges <b>Geen</b>.</li>
+      <li>Zet <b>Achtergrondafbeeldingen</b> aan (voor de donkere zijbalk).</li>
+      <li>Klik op <b>Opslaan</b>.</li>
+    </ol>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close-modal>Annuleren</button>
+      <button type="button" class="btn btn-gold" id="confirmPrint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Open printvenster
+      </button>
+    </div>
+    <p class="modal-note">Tip: de meeste browsers onthouden deze keuzes, dus de volgende keer gaat het sneller.</p>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>
