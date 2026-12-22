@@ -6,6 +6,22 @@
 <title>Folio — CV editor</title>
 <meta name="description" content="Build a CV that survives the 7-second scan. Live A4 preview, 10 templates, clean PDF export. Free to start — your CV stays in your browser.">
 <meta name="theme-color" content="#f6f3ec">
+<script>
+/* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
+(() => {
+  const key = 'folio.theme.v1';
+  let theme = '';
+  try { theme = localStorage.getItem(key) || ''; } catch (err) { /* storage blocked */ }
+  if (theme !== 'dark' && theme !== 'light') {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#080e1a' : '#f6f3ec');
+})();
+</script>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://folio-cv-builder.netlify.app/app.html">
 <meta property="og:title" content="Folio — CV editor">

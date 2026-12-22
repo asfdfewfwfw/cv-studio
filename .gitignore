@@ -5,6 +5,9 @@
 /__pycache__/
 *.pyc
 
+# Netlify CLI state
+/.netlify/
+
 # Local databases, env files and packaged builds
 *.db
 *.db-*

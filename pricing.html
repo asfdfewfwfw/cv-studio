@@ -3,13 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pricing — Free CV builder, Pro for €9.99 | Folio</title>
-<meta name="description" content="Folio is free to start: full editor, live A4 preview and 3 templates. Go Pro once for €9.99 (launch price, 66% off €29) to unlock all 10 templates and clean PDF exports without the watermark. No subscription.">
+<title>Pricing — Free CV builder, Pro one-time | Folio</title>
+<meta name="description" content="Folio is free to start: full editor, live A4 preview and 3 templates. Go Pro once to unlock all 10 templates — €9.99 during the launch window, €29 after it and clean PDF exports without the watermark. No subscription.">
 <meta name="theme-color" content="#f6f3ec">
+<script>
+/* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
+(() => {
+  const key = 'folio.theme.v1';
+  let theme = '';
+  try { theme = localStorage.getItem(key) || ''; } catch (err) { /* storage blocked */ }
+  if (theme !== 'dark' && theme !== 'light') {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#080e1a' : '#f6f3ec');
+})();
+</script>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://folio-cv-builder.netlify.app/pricing.html">
 <meta property="og:title" content="Pricing — Free CV builder, Pro for €9.99 | Folio">
-<meta property="og:description" content="Free plan with 3 templates. Pro is €9.99 one-time for all 10 templates and clean PDFs. No subscription, no renewals.">
+<meta property="og:description" content="Free plan with 3 templates. Pro is one-time for all 10 templates and clean PDFs. No subscription, no renewals.">
 <meta property="og:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://folio-cv-builder.netlify.app/pricing.html">
@@ -22,9 +38,9 @@
 <!-- ===================== ANNOUNCEMENT ===================== -->
 <div class="announce">
   <div class="wrap announce-inner">
-    <span class="announce-pill"><svg class="ico" aria-hidden="true"><use href="#i-crown"></use></svg>Launch offer</span>
-    <span class="announce-pitch">Folio Pro is <b>€9.99</b> <s>€29</s> — all 10 templates + clean PDFs. One-time, no subscription.</span>
-    <span>Ends in <span class="countdown" data-countdown>00:00:00</span></span>
+    <span class="announce-pill"><svg class="ico" aria-hidden="true"><use href="#i-crown"></use></svg><span data-offer-label>Launch offer</span></span>
+    <span class="announce-pitch" data-offer-live>Folio Pro is <b>€9.99</b> <s>€29</s> — all 10 templates + clean PDFs. One-time, no subscription.</span><span class="announce-pitch" data-offer-ended hidden>Folio Pro is <b>€29</b> — all 10 templates + clean PDFs. One-time, no subscription.</span>
+    <span data-offer-live>Ends in <span class="countdown" data-countdown>00:00:00</span></span><span class="announce-ended" data-offer-ended hidden>Launch offer ended — regular price applies</span>
     <a href="#plans">Get Pro →</a>
   </div>
 </div>
@@ -64,7 +80,7 @@
   <section class="page-hero">
     <div class="wrap">
       <span class="eyebrow"><i></i>Simple pricing, no subscription</span>
-      <h1>Free to build. €9.99 to make it flawless.</h1>
+      <h1>Free to build. One payment to make it flawless.</h1>
       <p>Start with the full editor and three sharp templates without paying a cent. When the role matters, Pro opens all ten designs, every accent colour and strips the watermark off your PDF — one payment, tied to your Folio account.</p>
       <ul class="page-meta">
         <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Free to start — account only for Pro</li>
@@ -113,9 +129,9 @@
             </div>
             <span class="plan-badge"><svg class="ico" aria-hidden="true"><use href="#i-crown"></use></svg>Best value</span>
           </div>
-          <div class="plan-price"><b>€9.99</b><span class="was">€29</span><span class="save">Save 66%</span></div>
-          <p class="plan-sub">One-time launch price. Unlocked on your account.</p>
-          <div class="offer-clock"><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>Launch price ends in <span class="countdown" data-countdown>00:00:00</span></div>
+          <div class="plan-price"><b data-price-launch>€9.99</b><span class="was" data-price-launch>€29</span><span class="save" data-price-launch>Save 66%</span><b data-price-regular hidden>€29</b></div>
+          <p class="plan-sub" data-price-note>One-time launch price. Unlocked on your account.</p>
+          <div class="offer-clock" data-offer-live><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>Launch price ends in <span class="countdown" data-countdown>00:00:00</span></div><div class="offer-clock" data-offer-ended hidden><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>Launch offer ended — regular price €29</div>
           <ul class="plan-list">
             <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Everything in Free</li>
             <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>All 10 templates unlocked</li>
@@ -208,11 +224,11 @@
       <div class="faq">
         <details open>
           <summary>Is Pro a subscription?</summary>
-          <p>No. Pro is a one-time payment of €9.99 at the launch price (regular €29). You are not enrolled in anything, there are no renewals and there is nothing to cancel.</p>
+          <p>No. Pro is a one-time payment: €9.99 during the launch window, €29 after it. You are not enrolled in anything, there are no renewals and there is nothing to cancel.</p>
         </details>
         <details>
           <summary>What happens when the countdown ends?</summary>
-          <p>The launch offer timer runs in this browser and rolls into a fresh 24-hour window when it reaches zero, so the launch price stays visible while the offer is live.</p>
+          <p>The launch offer runs to a fixed deadline. When the countdown hits zero the page switches to the regular price of €29 and the launch price is gone for good — it does not restart.</p>
         </details>
         <details>
           <summary>Which templates do I get for free?</summary>
@@ -220,7 +236,7 @@
         </details>
         <details>
           <summary>How does checkout work?</summary>
-          <p>Pro is a one-time €9.99 payment. Open the upgrade window in the editor, sign in or create a free Folio account, and tap Continue to Revolut payment. Pay through the Revolut link or transfer to the Revolut IBAN using the server-generated reference, then click "I have paid — submit for approval". An admin checks the payment and switches your account to Pro; refresh the status in the editor once approved. Your CV is never uploaded or stored on the server.</p>
+          <p>Pro is a one-time payment — €9.99 during the launch window, €29 after it. Open the upgrade window in the editor, sign in or create a free Folio account, and tap Continue to Revolut payment. Pay through the Revolut link or transfer to the Revolut IBAN using the server-generated reference, then click "I have paid — submit for approval". An admin checks the payment and switches your account to Pro; refresh the status in the editor once approved. Your CV is never uploaded or stored on the server.</p>
         </details>
         <details>
           <summary>Is Pro tied to my account?</summary>
@@ -243,7 +259,7 @@
         <p>Open the editor, pour in your experience and watch it land on an A4 page. Upgrading is only worth it if you like what you see — and it is one click away inside.</p>
         <div class="actions">
           <a class="btn btn-gold btn-lg" href="app.html">Start free — build my CV</a>
-          <a class="btn btn-soft btn-lg" href="app.html?upgrade=1">Unlock Pro for €9.99</a>
+          <a class="btn btn-soft btn-lg" href="app.html?upgrade=1">Unlock Pro</a>
         </div>
         <p class="cta-note">Free forever plan · One-time payment · Works on phone, tablet and desktop</p>
       </div>

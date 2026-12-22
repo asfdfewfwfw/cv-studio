@@ -6,6 +6,22 @@
 <title>Folio — admin panel</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f6f3ec">
+<script>
+/* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
+(() => {
+  const key = 'folio.theme.v1';
+  let theme = '';
+  try { theme = localStorage.getItem(key) || ''; } catch (err) { /* storage blocked */ }
+  if (theme !== 'dark' && theme !== 'light') {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#080e1a' : '#f6f3ec');
+})();
+</script>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/admin.css">

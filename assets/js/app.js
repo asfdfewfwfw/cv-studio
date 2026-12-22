@@ -564,7 +564,7 @@
           <button type="button" class="foot-danger" data-action="reset-all">Clear all</button>
         </div>
         <p>Your CV stays in this browser. Only your account email and plan are stored on the Folio server.<br>
-        <a href="pricing.html">Folio Pro — €9.99 one-time, tied to your account</a></p>
+        <a href="pricing.html">Folio Pro — one payment, tied to your account</a></p>
       </div>
     `;
 
@@ -1482,8 +1482,10 @@
 
   function paywallOfferHTML(){
     const signedIn = !!authUser;
+    const pay = revolutDetails();
+    const launchPrice = pay.amountLabel === PRO_PRICE;
     const primary = signedIn
-      ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut payment — ${esc(PRO_PRICE)}</button>`
+      ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut payment — ${esc(pay.amountLabel)}</button>`
       : `<button type="button" class="btn btn-gold btn-block" data-pay="login" data-autofocus>Log in or create a free account to upgrade</button>`;
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
@@ -1495,17 +1497,17 @@
         <li>${ICONS.check}<span><b>All 10 templates</b> — Modern, Bold, Minimal, Elegant, Tech, Executive and Creative included.</span></li>
         <li>${ICONS.check}<span><b>Watermark-free PDFs</b> — a clean export, ready to send.</span></li>
         <li>${ICONS.check}<span><b>Every accent colour</b> — tune each template to your style.</span></li>
-        <li>${ICONS.check}<span><b>${esc(PRO_PRICE)} once</b> — no subscription, no renewals.</span></li>
+        <li>${ICONS.check}<span><b>${esc(pay.amountLabel)} once</b> — no subscription, no renewals.</span></li>
       </ul>
       <div class="pay-price-row">
-        <span class="pay-price">${esc(PRO_PRICE)}</span>
-        <s class="pay-price-was">${esc(PRO_REGULAR)}</s>
-        <span class="pay-save">${esc(PRO_DISCOUNT)} off</span>
+        <span class="pay-price">${esc(pay.amountLabel)}</span>
+        ${launchPrice ? `<s class="pay-price-was">${esc(PRO_REGULAR)}</s>
+        <span class="pay-save">${esc(PRO_DISCOUNT)} off</span>` : ''}
         <span class="pay-price-note">one-time · no subscription</span>
       </div>
       ${primary}
       <p class="pay-note">${signedIn
-        ? '<b>One-time payment.</b> Pay €9.99 through Revolut, then click “I have paid — submit for approval”. An admin verifies the transfer and activates Pro on your account — usually within one business day.'
+        ? '<b>One-time payment.</b> Pay ' + esc(pay.amountLabel) + ' through Revolut, then click “I have paid — submit for approval”. An admin verifies the transfer and activates Pro on your account — usually within one business day.'
         : '<b>Account required.</b> Pro is tied to your Folio account so it follows you across devices. Create a free account first; no card needed for Free.'}</p>
       ${payState.error ? `<p class="pay-error" id="payError" role="alert">${esc(payState.error)}</p>` : ''}`;
   }

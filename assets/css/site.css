@@ -740,6 +740,9 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
 }
 .plan-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:16px; }
 .plan-head h2{ font-family:var(--serif); font-weight:400; font-size:1.72rem; line-height:1.1; }
+/* The Pro card is always dark, so its heading must not inherit page ink. */
+.plan.pro .plan-head h2{ color:#fff; }
+.plan.pro .fine{ color:#93a0b4; }
 .plan-head p{ margin-top:6px; font-size:.77rem; line-height:1.55; color:var(--muted); max-width:32ch; }
 .plan.pro .plan-head p{ color:#aeb9ca; }
 .plan-badge{
@@ -1046,12 +1049,16 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
 /* ============================================================
    MOTION
    ============================================================ */
-[data-reveal]{ opacity:0; transform:translateY(22px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay:var(--reveal-delay, 0ms); }
-[data-reveal].in{ opacity:1; transform:none; }
-[data-reveal="left"]{ transform:translateX(-24px); }
-[data-reveal="right"]{ transform:translateX(24px); }
-[data-reveal="zoom"]{ transform:scale(.96); }
-[data-reveal="left"].in, [data-reveal="right"].in, [data-reveal="zoom"].in{ transform:none; }
+/* Content is never hidden: sections stay readable in screenshots, print
+   and no-JS renders. The reveal is motion only, so nothing pops in late. */
+[data-reveal].in{ animation:fx-rise .62s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--reveal-delay, 0ms); }
+[data-reveal="left"].in{ animation-name:fx-slide-left; }
+[data-reveal="right"].in{ animation-name:fx-slide-right; }
+[data-reveal="zoom"].in{ animation-name:fx-zoom; }
+@keyframes fx-rise{ from{ transform:translateY(20px); } to{ transform:none; } }
+@keyframes fx-slide-left{ from{ transform:translateX(-22px); } to{ transform:none; } }
+@keyframes fx-slide-right{ from{ transform:translateX(22px); } to{ transform:none; } }
+@keyframes fx-zoom{ from{ transform:scale(.97); } to{ transform:none; } }
 
 @keyframes wmIn{ 0%{ opacity:0; transform:translateY(.6em) rotate(8deg); filter:blur(3px); } 100%{ opacity:1; transform:none; filter:blur(0); } }
 @keyframes wmLive{ 0%,100%{ transform:translateY(0) rotate(0); } 35%{ transform:translateY(-.16em) rotate(-5deg); } 70%{ transform:translateY(.04em) rotate(3deg); } }
@@ -1198,3 +1205,28 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
   .hero-art .sheet{ width:158px; height:220px; }
   .cta-final .actions .btn{ width:100%; }
 }
+
+
+/* ============================================================
+   OFFER STATE + LAYOUT POLISH
+   The launch offer runs to one fixed deadline; when it passes the
+   price block and countdown swap to the regular price.
+   ============================================================ */
+.announce .countdown{ white-space:nowrap; }
+.announce-ended{ color:#efd39b; font-weight:650; letter-spacing:.01em; }
+html[data-offer="ended"] .announce{ border-bottom-color:rgba(217,179,108,.34); }
+
+/* Consistent vertical rhythm and gutters across breakpoints. */
+.section{ padding:clamp(52px, 6.2vw, 88px) 0; }
+.section.tight{ padding:clamp(40px, 4.4vw, 60px) 0; }
+.wrap{ width:min(1180px, calc(100% - clamp(32px, 6vw, 56px))); }
+.hero{ padding:clamp(52px, 6.4vw, 78px) 0 clamp(48px, 6vw, 72px); }
+.section-head{ margin-bottom:clamp(26px, 3.2vw, 40px); }
+.section-head p{ max-width:64ch; font-size:.95rem; line-height:1.72; }
+.hero .lead{ max-width:56ch; font-size:1.02rem; line-height:1.72; }
+.page-hero{ padding:clamp(48px, 5.6vw, 72px) 0 clamp(34px, 4vw, 46px); }
+
+/* Keep the offer chips readable when the countdown shows days. */
+.announce-inner{ row-gap:6px; }
+.pro-buy .offer-clock,
+.plan.pro .offer-clock{ flex-wrap:wrap; row-gap:4px; }

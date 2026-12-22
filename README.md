@@ -81,10 +81,10 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 
 - **Accounts:** `POST /api/auth/register` (name, email, password ≥ 8 chars), `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`. Passwords are hashed with PBKDF2-HMAC-SHA256 (240,000 iterations, per-user salt). Sessions are random 256-bit tokens stored in SQLite; the `folio_session` cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, 30-day TTL (plus `Secure` when `FOLIO_COOKIE_SECURE=1`). Failed logins are rate-limited (8 per 5 min per IP+email); registration is capped per IP.
 - **What the server stores:** account name/email/password hash, plan, role, session metadata and payment records. **CV data stays in your browser** (`localStorage`), never uploaded.
-- **Price:** €9.99 one-time (regular €29, shown as 66% off). No subscription, no renewals. `plan_renews_at` stays `NULL` for Pro.
+- **Price:** €9.99 one-time during the launch window (regular €29 after it). No subscription, no renewals. `plan_renews_at` stays `NULL` for Pro. The window is one fixed deadline shared by the site and the server: `OFFER_ENDS_AT` in `assets/js/site.js` and `FOLIO_OFFER_ENDS_AT` in `server.py` (default `2027-01-15T22:59:59Z`). When it passes, the countdown shows "ended", the price blocks switch to €29 and the server charges 2900 cents, so the price shown and the amount charged never disagree.
 - **Pay flow (Revolut + manual approval):**
   1. In the editor, the user opens the paywall (locked Pro template, accent, Upgrade button, or `?upgrade=1`). Signed-out visitors are sent to the login modal; Pro requires an account.
-  2. `POST /api/billing/revolut/start` creates a `pending` payment with a server-generated reference (`REV-…`) and returns the Revolut link `https://revolut.me/vinced08`, holder `Vince d`, IBAN `NL78REVO4930565251`, amount €9.99 and the reference. If a payment is already `submitted`, the server returns `409 awaiting_approval` with its reference.
+  2. `POST /api/billing/revolut/start` creates a `pending` payment with a server-generated reference (`REV-…`) and returns the Revolut link `https://revolut.me/vinced08`, holder `Vince d`, IBAN `NL78REVO4930565251`, the current amount (€9.99 in the launch window, €29 after) and the reference. If a payment is already `submitted`, the server returns `409 awaiting_approval` with its reference.
   3. The checkout view shows the Revolut link, IBAN, amount and reference (copy buttons), then the user pays and clicks **I have paid — submit for approval**. Optional payer name / note are collected for matching.
   4. `POST /api/billing/revolut/confirm` moves `pending → submitted` (or with `FOLIO_REVOLUT_AUTO_CONFIRM=1` marks it paid and sets the account to Pro). It always requires the signed-in owner's reference.
   5. The editor shows **Awaiting approval** with a Refresh status button. `POST /api/billing/revolut/cancel` cancels a `pending` payment; a submitted one must be rejected by the admin.
@@ -126,7 +126,7 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 - **Sections** — personal details and profile photo, summary, experience, education, skills, languages, tools, certifications and extras.
 - **Backups** — export the CV as a JSON file and import it later, on another device or browser. Older `cv-studio` backup files are accepted; backups are re-checked against the account plan on import.
 - **Mobile & tablet** — the editor switches to separate **Edit** and **Preview** tabs on small screens with a sticky top bar.
-- **Themes** — light and dark mode via the theme button; CV paper stays white for print. Preference stored under `folio.theme.v1`.
+- **Themes** — follows the operating system by default and updates live when the OS switches; the theme button overrides it and stores the choice under `folio.theme.v1`. A small inline script sets the theme before CSS paints, so dark mode never flashes light. CV paper stays white for print.
 - **Fenn** — the built-in fox assistant answers questions about templates, pricing, Pro, PDFs, privacy, accounts and Revolut checkout from a fixed local playbook. No network calls.
 - **Paywall and auth** — registration, login, logout, Revolut payment status, Pro management and admin approval all talk to the server.
 

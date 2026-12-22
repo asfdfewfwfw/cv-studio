@@ -148,13 +148,24 @@
      2. THEME (light / dark)
      ============================================================ */
   const THEME_KEY = 'folio.theme.v1';
+  const THEME_MEDIA = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+  function readStoredTheme(){
+    try {
+      const val = localStorage.getItem(THEME_KEY);
+      return val === 'dark' || val === 'light' ? val : null;
+    } catch (err){ return null; }
+  }
+  function systemTheme(){
+    return THEME_MEDIA && THEME_MEDIA.matches ? 'dark' : 'light';
+  }
   function currentTheme(){
     return html.dataset.theme === 'dark' ? 'dark' : 'light';
   }
   function applyTheme(theme, persist){
     const next = theme === 'dark' ? 'dark' : 'light';
     html.dataset.theme = next;
+    html.style.colorScheme = next;
     if (persist){
       try { localStorage.setItem(THEME_KEY, next); } catch (err){ /* storage blocked */ }
     }
@@ -916,32 +927,63 @@
     }, 120);
   }
 
+  /* Launch offer window: one absolute deadline, no rolling reset.
+     Keep in sync with server.py (FOLIO_OFFER_ENDS_AT) so the price shown
+     and the amount charged always agree. */
+  const OFFER_ENDS_AT = '2027-01-15T22:59:59Z';
+  const OFFER_END_MS = Date.parse(OFFER_ENDS_AT);
+
+  function offerEnded(){
+    return !Number.isFinite(OFFER_END_MS) || Date.now() >= OFFER_END_MS;
+  }
+
+  function applyOfferState(){
+    const ended = offerEnded();
+    if (html.dataset.offer === (ended ? 'ended' : 'live')) return;
+    html.dataset.offer = ended ? 'ended' : 'live';
+    $$('[data-offer-live]').forEach(el => { el.hidden = ended; });
+    $$('[data-offer-ended]').forEach(el => { el.hidden = !ended; });
+    $$('[data-price-launch]').forEach(el => { el.hidden = ended; });
+    $$('[data-price-regular]').forEach(el => { el.hidden = !ended; });
+    $$('[data-price-note]').forEach(el => {
+      el.textContent = ended
+        ? 'One-time payment. Unlocked on your account.'
+        : 'One-time launch price. Unlocked on your account.';
+    });
+    $$('[data-offer-label]').forEach(el => {
+      el.textContent = ended ? 'Regular price' : 'Launch offer';
+    });
+    $$('[data-countdown]').forEach(el => {
+      if (ended) el.textContent = 'ended';
+      el.setAttribute('aria-label', ended ? 'Launch offer ended' : 'Launch offer time remaining');
+    });
+  }
+
   function initCountdowns(){
     const els = $$('[data-countdown]');
-    if (!els.length) return;
-    const KEY = 'folio.offer.v1';
-    let end = Number(storage.get(KEY, 0));
-    if (!Number.isFinite(end) || end <= Date.now()){
-      end = Date.now() + 24 * 60 * 60 * 1000;
-      storage.set(KEY, end);
-    }
+    applyOfferState();
+    if (!els.length || offerEnded()) return;
     const pad = n => String(n).padStart(2, '0');
+    let timer = 0;
     const tick = () => {
-      let diff = Math.max(0, end - Date.now());
+      const diff = Math.max(0, OFFER_END_MS - Date.now());
       if (diff === 0){
-        end = Date.now() + 24 * 60 * 60 * 1000;
-        storage.set(KEY, end);
-        diff = end - Date.now();
+        if (timer) { clearInterval(timer); timer = 0; }
+        applyOfferState();
+        return;
       }
       const total = Math.floor(diff / 1000);
-      const h = Math.floor(total / 3600);
+      const days = Math.floor(total / 86400);
+      const h = Math.floor((total % 86400) / 3600);
       const m = Math.floor((total % 3600) / 60);
       const s = total % 60;
-      const text = `${pad(h)}:${pad(m)}:${pad(s)}`;
+      const text = days > 0
+        ? `${days}d ${pad(h)}:${pad(m)}:${pad(s)}`
+        : `${pad(h)}:${pad(m)}:${pad(s)}`;
       els.forEach(el => { el.textContent = text; });
     };
     tick();
-    setInterval(tick, 1000);
+    timer = setInterval(tick, 1000);
   }
 
   /* ============================================================
@@ -1062,13 +1104,11 @@
      10. BOOT
      ============================================================ */
   mountSprite();
-  {
-    let stored = 'light';
-    try {
-      const val = localStorage.getItem(THEME_KEY);
-      if (val === 'dark' || val === 'light') stored = val;
-    } catch (err){ /* storage blocked — keep the markup default */ }
-    applyTheme(stored, false);
+  applyTheme(readStoredTheme() || systemTheme(), false);
+  if (THEME_MEDIA){
+    const onSystemTheme = () => { if (!readStoredTheme()) applyTheme(systemTheme(), false); };
+    if (THEME_MEDIA.addEventListener) THEME_MEDIA.addEventListener('change', onSystemTheme);
+    else if (THEME_MEDIA.addListener) THEME_MEDIA.addListener(onSystemTheme);
   }
   attachThemeBindings();
   initWordmark();
