@@ -82,6 +82,7 @@ Netlify environment variables:
 | `index.html` | Marketing landing page: hero, template wall, how it works, FAQ, footer. |
 | `templates.html` | Gallery of all ten templates with previews, tags and CTAs. |
 | `pricing.html` | The free page: one plan, no price, FAQ about accounts and privacy. |
+| `check.html` | Dutch sales page for the paid human CV-check (?15 / ?29 / ?39), paid through Revolut. |
 | `app.html` | The editor: CV form, live A4 preview, template switcher, accent picker, PDF export. |
 | `admin.html` | Admin panel: account management. Token mode on Netlify, session mode on the self-hosted server. Noindex. |
 | `assets/js/app.js` | Editor logic: state, rendering, save/load, print, template bundle, plan plumbing. |
@@ -124,4 +125,8 @@ Netlify environment variables:
 
 - **Template bundle:** `assets/js/pro-static.js` is loaded as a plain asset and is public. That is intentional — the templates are free.
 - **Search engines:** `robots.txt`, `sitemap.xml`, canonical tags, Open Graph and Twitter cards are all in place. Indexing itself needs Google Search Console verification with the site owner's account.
-- **No subscriptions:** there is no billing relationship anywhere on the site. No card field exists in the HTML.
+- **No subscriptions:** there is no card field anywhere in the HTML. The only money on the site is the optional
+  human CV-check on `check.html`, paid through a Revolut link ? the builder itself stays free.
+- **Free mirror:** the repo is also published by GitHub Pages at <https://asfdfewfwfw.github.io/cv-studio/>.
+  It serves the same static site with no functions, so accounts hide themselves and every template is unlocked.
+  That mirror costs nothing and keeps working even if the Netlify account is out of deploy credits.
