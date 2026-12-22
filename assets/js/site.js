@@ -753,7 +753,7 @@
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'Pro is €9.99 once, so there is no subscription to refund. If the transfer was taken twice, send the references to support@folio.cv and the duplicate is returned.'
+      reply: 'Pro is €9.99 once, so there is no subscription to refund. If the same transfer went out twice, keep both references and the duplicate is returned in full.'
     },
     {
       id: 'payment',
@@ -808,7 +808,7 @@
     {
       id: 'contact',
       keys: ['human', 'support', 'contact', 'person', 'email you', 'call'],
-      reply: 'For a human, email support@folio.cv \u2014 replies usually land within one business day. Otherwise I can help with pricing, Pro, templates, PDFs, privacy or accounts.'
+      reply: 'I can help with pricing, Pro, templates, PDFs, privacy and accounts right here. For anything I cannot answer, the payment reference on your receipt is the fastest thing to quote.'
     },
     {
       id: 'thanks',
@@ -822,7 +822,7 @@
     }
   ];
   const CHAT_CHIPS = ['How much is Pro?', 'How do I pay?', 'Which templates are free?', 'How do I export a clean PDF?', 'Where is my CV stored?'];
-  const CHAT_FALLBACK = 'Good question \u2014 I am a small fox with a fixed playbook. I can help with pricing, Pro, templates, PDFs, privacy, accounts and payments. Try a quick question below, or email support@folio.cv.';
+  const CHAT_FALLBACK = 'Good question \u2014 I am a small fox with a fixed playbook. I can help with pricing, Pro, templates, PDFs, privacy, accounts and payments. Try one of the quick questions below.';
 
   let chatEl = null;
   let chatFab = null;
