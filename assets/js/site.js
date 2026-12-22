@@ -662,18 +662,18 @@
   const CHAT_KB = [
     {
       id: 'code',
-      keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'free pro'],
-      reply: 'Got a Pro code? Open the editor, click Upgrade to Pro, then "I already have a Pro code". Codes work in any casing.'
+      keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
+      reply: 'Got a license key or Pro code? Open the editor, click Upgrade to Pro, then "I have a license key". Paste it and press Activate — license keys are checked online against the store, so they cannot be guessed.'
     },
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'Pro is one payment, so there is nothing to cancel. If it is not right for you, reply to your Revolut payment notification within 14 days and we will refund you — no interrogation.'
+      reply: 'Pro is one payment, so there is nothing to cancel. If you bought through the checkout page, the store handles refunds and the license key stops working automatically. If you paid by Revolut transfer, email support@folio.cv within 14 days and we will refund you.'
     },
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'Checkout is a one-time €9.99 payment through our Revolut payment page (card, Apple Pay or Revolut) or a bank transfer to our Revolut IBAN. In the editor, click Upgrade to Pro, then Continue to Revolut checkout, pay or transfer, come back and tap Unlock Pro. Your CV never leaves your browser.'
+      reply: 'Pro is one payment of €9.99. Open the editor, click Upgrade to Pro and follow the checkout button — card, Apple Pay, iDEAL or Revolut on the payment page, or a Revolut bank transfer. You get a license key: paste it under "I have a license key" and Pro unlocks on this device. Keys are verified online, so refunded purchases stop working. Your CV never leaves your browser.'
     },
     {
       id: 'price',
@@ -683,7 +683,7 @@
     {
       id: 'pro',
       keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
-      reply: 'Folio Pro unlocks all 10 templates, every accent colour and clean PDF exports without the footer watermark. One payment of €9.99, unlocked on this device — and saved to your account if you are logged in.'
+      reply: 'Folio Pro unlocks all 10 templates, every accent colour and clean PDF exports without the footer watermark. One payment of €9.99, verified with a license key on this device — and saved to your account if you are logged in.'
     },
     {
       id: 'free',

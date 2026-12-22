@@ -1064,6 +1064,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible{
 .pay-or::before, .pay-or::after{ content:''; flex:1; height:1px; background:var(--line); }
 .pay-note{ margin-top:12px; font-size:.7rem; line-height:1.5; color:var(--muted); }
 .pay-note b{ color:var(--ink-2); }
+.pay-success-lic{ margin:.35rem 0 0; font-size:.74rem; color:var(--muted); }
+.pay-success-lic b{ color:var(--ink-2); font-weight:600; }
 .pay-link-hint{ margin:8px 0 0; text-align:center; font-size:.72rem; line-height:1.45; color:var(--muted); }
 .pay-link-hint b{ color:var(--ink-2); }
 .pay-transfer{

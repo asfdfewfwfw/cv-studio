@@ -31,9 +31,10 @@
   const TEMPLATES = TEMPLATE_META.map(t => t.id);
   const PRO_TEMPLATES = TEMPLATE_META.filter(t => t.tier === 'pro').map(t => t.id);
 
-  // Payment configuration. Pro is a one-time payment by bank transfer to the
-  // Revolut IBAN below. Optional: set payment.link to a Revolut.me/payment URL
-  // and the offer button opens that link instead (returns with ?paid=1 unlock).
+  // Payment configuration. Pro is a one-time unlock verified with a real
+  // license key (Gumroad or Lemon Squeezy) or a Revolut bank transfer
+  // (buyer emails proof, receives a key). `codes` are emergency support
+  // overrides — never advertise them.
   const PRO_CONFIG = {
     storageKey: 'folio.pro.v1',
     legacyKey: 'cvstudio.pro.v1',
@@ -46,8 +47,15 @@
       iban: 'NL78REVO4930565251',
       link: 'https://revolut.me/vinced08'
     },
+    license: {
+      // 'gumroad' (product id + checkout URL) or 'lemonsqueezy' (checkout URL)
+      provider: 'gumroad',
+      productId: '',
+      checkoutUrl: '',
+      recheckHours: 24
+    },
+    transferEmail: 'support@folio.cv',
     orderKey: 'folio.order.ref.v1',
-    // Support/override codes. Never advertise these in the page copy.
     codes: ['FOLIO-PRO-2026']
   };
 
@@ -126,6 +134,20 @@
     const wanted = normalizeCode(code);
     return !!wanted && PRO_CONFIG.codes.some(c => normalizeCode(c) === wanted);
   }
+  function readLicense(raw){
+    if (!raw || typeof raw !== 'object') return null;
+    const key = str(raw.key, 120).trim();
+    if (!key) return null;
+    return {
+      key,
+      provider: str(raw.provider, 20) || 'gumroad',
+      productId: str(raw.productId, 80),
+      email: str(raw.email, 160),
+      verifiedAt: str(raw.verifiedAt, 40),
+      purchaseAt: str(raw.purchaseAt, 40)
+    };
+  }
+
   function loadProState(){
     const read = key => {
       try {
@@ -133,7 +155,7 @@
         if (!raw) return null;
         const saved = JSON.parse(raw);
         if (!saved || typeof saved !== 'object' || saved.pro !== true) return null;
-        return { pro: true, code: str(saved.code, 60), since: str(saved.since, 40) };
+        return { pro: true, code: str(saved.code, 60), license: readLicense(saved.license), since: str(saved.since, 40) };
       } catch (err){
         return null;
       }
@@ -315,6 +337,7 @@
   let lastPayFocus = null;
   let pendingTemplate = null;
   let payView = 'offer';
+  let payShowCode = false;
 
   const isPro = () => !!(pro && pro.pro);
   const isLocked = id => isProTemplate(id) && !isPro();
@@ -1597,8 +1620,122 @@
     toast(copied ? okMessage : 'Copy failed — select the text and copy it manually.');
   }
 
-  function activatePro(code){
-    pro = { pro: true, code: normalizeCode(code).slice(0, 60), since: new Date().toISOString() };
+  function licenseConfig(){
+    const raw = PRO_CONFIG.license || {};
+    const provider = raw.provider === 'lemonsqueezy' ? 'lemonsqueezy' : 'gumroad';
+    const checkout = String(raw.checkoutUrl || '').trim();
+    return {
+      provider,
+      productId: String(raw.productId || '').trim(),
+      checkoutUrl: /^https:\/\//i.test(checkout) ? checkout : '',
+      recheckHours: Number(raw.recheckHours) > 0 ? Number(raw.recheckHours) : 24
+    };
+  }
+
+  async function fetchWithTimeout(url, options, ms){
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms || 12000);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal, cache: 'no-store' }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Verifies a license key against the configured store API (Gumroad or
+  // Lemon Squeezy). `fatal` means the server explicitly rejected the key
+  // (unknown, refunded, disabled) — safe to revoke. A network failure is
+  // never fatal: a paying buyer must not lose Pro because wifi dropped.
+  async function verifyLicenseKey(key){
+    const clean = String(key || '').trim();
+    if (!clean) return { ok: false, fatal: false, error: 'Enter your license key.' };
+    const cfg = licenseConfig();
+    if (cfg.provider === 'gumroad' && !cfg.productId){
+      return { ok: false, fatal: false, error: 'License verification is not configured yet. Use your Pro code.' };
+    }
+    let res;
+    try {
+      if (cfg.provider === 'gumroad'){
+        res = await fetchWithTimeout('https://api.gumroad.com/v2/licenses/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+          body: new URLSearchParams({ product_id: cfg.productId, license_key: clean, increment_uses_count: 'false' })
+        });
+      } else {
+        res = await fetchWithTimeout('https://api.lemonsqueezy.com/v1/licenses/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+          body: new URLSearchParams({ license_key: clean })
+        });
+      }
+    } catch (err){
+      return { ok: false, fatal: false, error: 'Could not reach the license server. Check your connection and try again.' };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (err){ data = null; }
+    if (cfg.provider === 'gumroad'){
+      if (!res.ok || !data || data.success !== true){
+        return { ok: false, fatal: true, error: 'That license key is not valid. Check the key from your receipt and try again.' };
+      }
+      const p = data.purchase || {};
+      if (p.refunded === true || p.chargebacked === true || p.disputed === true){
+        return { ok: false, fatal: true, error: 'This license was refunded or charged back, so Pro is not available.' };
+      }
+      const returnedProduct = String(data.product_id || p.product_id || '');
+      if (cfg.productId && returnedProduct && returnedProduct !== cfg.productId){
+        return { ok: false, fatal: true, error: 'That license key belongs to a different product.' };
+      }
+      return { ok: true, license: {
+        key: clean,
+        provider: 'gumroad',
+        productId: cfg.productId,
+        email: str(p.email, 160),
+        purchaseAt: str(p.created_at, 40),
+        verifiedAt: new Date().toISOString()
+      } };
+    }
+    if (!data || data.valid !== true){
+      return { ok: false, fatal: true, error: 'That license key is not valid. Check the key from your receipt and try again.' };
+    }
+    const lic = data.license_key || {};
+    if (lic.status && lic.status !== 'active'){
+      return { ok: false, fatal: true, error: 'This license key is not active' + (lic.status === 'expired' ? ' — it has expired.' : lic.status === 'disabled' ? ' — it was disabled.' : '.') };
+    }
+    const meta = data.meta || {};
+    return { ok: true, license: {
+      key: clean,
+      provider: 'lemonsqueezy',
+      productId: cfg.productId || str(meta.product_id, 80),
+      email: str(meta.customer_email, 160),
+      purchaseAt: str(lic.created_at, 40),
+      verifiedAt: new Date().toISOString()
+    } };
+  }
+
+  function licenseStale(lic){
+    if (!lic || !lic.key) return true;
+    const t = Date.parse(lic.verifiedAt || '');
+    if (!Number.isFinite(t)) return true;
+    return Date.now() - t > licenseConfig().recheckHours * 3600 * 1000;
+  }
+
+  // Periodically re-checks the stored key so refunded/chargebacked purchases
+  // lose Pro. Keeps Pro on network errors; revokes only on explicit rejection.
+  async function revalidateLicense(){
+    if (!isPro() || !pro || !pro.license || !navigator.onLine) return;
+    if (!licenseStale(pro.license)) return;
+    const result = await verifyLicenseKey(pro.license.key);
+    if (result.ok){
+      pro = { pro: true, code: pro.code || 'LICENSE', license: result.license, since: pro.since || new Date().toISOString() };
+      storePro(pro);
+    } else if (result.fatal){
+      deactivatePro();
+      toast('This license key is no longer valid. Pro was turned off.');
+    }
+  }
+
+  function activatePro(code, license){
+    pro = { pro: true, code: normalizeCode(code).slice(0, 60), license: readLicense(license), since: new Date().toISOString() };
     storePro(pro);
     clearOrderRef();
     mirrorProToAccount(true);
@@ -1619,12 +1756,22 @@
 
   function paywallOfferHTML(){
     const pay = paymentDetails();
-    const ready = !!(pay.link || pay.iban);
-    const note = ready
-      ? (pay.link
-          ? `<b>Revolut checkout.</b> Pay ${esc(PRO_CONFIG.price)} on the Revolut payment page with card, Apple Pay or Revolut${pay.iban ? ', or by bank transfer' : ''} — unlocked on this device after you confirm.`
-          : `<b>Revolut checkout.</b> One-time bank transfer of ${esc(PRO_CONFIG.price)}, unlocked on this device after you confirm.`)
-      : '<b>Checkout is being finalised.</b> Use a Pro code if you already have one.';
+    const cfg = licenseConfig();
+    const transferReady = !!(pay.link || pay.iban);
+    const buyButton = cfg.checkoutUrl
+      ? `<a class="btn btn-gold btn-block" href="${esc(cfg.checkoutUrl)}" target="_blank" rel="noopener" data-autofocus>Buy Folio Pro — ${esc(PRO_CONFIG.price)}</a>
+         <p class="pay-link-hint">Secure checkout opens in a new tab. Your license key arrives by email right after payment.</p>`
+      : '';
+    const transferButton = transferReady && !cfg.checkoutUrl
+      ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut checkout</button>`
+      : transferReady
+        ? `<button type="button" class="btn btn-ink btn-block" data-pay="checkout">Pay by Revolut transfer instead</button>`
+        : '';
+    const note = cfg.checkoutUrl
+      ? `<b>License key required.</b> Pay ${esc(PRO_CONFIG.price)} once on the checkout page — card, Apple Pay, iDEAL or Revolut. Your key is verified online before Pro unlocks.`
+      : transferReady
+        ? `<b>Revolut bank transfer.</b> Transfer ${esc(PRO_CONFIG.price)} with your reference, email proof of payment, and we send your license key to activate here.`
+        : '<b>Checkout is being finalised.</b> Use a Pro code if you already have one.';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
@@ -1643,12 +1790,14 @@
         <span class="pay-save">${esc(PRO_CONFIG.discount)} off</span>
         <span class="pay-price-note">one-time · no subscription</span>
       </div>
-      <button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus ${ready ? '' : 'disabled'}>Continue to Revolut checkout</button>
-      <div class="pay-alt"><button type="button" class="link-btn" data-pay-toggle-code>I already have a Pro code</button></div>
-      <form class="pay-code" id="payCodeForm" hidden>
-        <label for="payCodeInput">Pro code</label>
+      ${buyButton}
+      ${buyButton && transferReady ? '<div class="pay-or"><span>or</span></div>' : ''}
+      ${transferButton}
+      <div class="pay-alt"><button type="button" class="link-btn" data-pay-toggle-code>I have a license key</button></div>
+      <form class="pay-code" id="payCodeForm"${payShowCode ? '' : ' hidden'}>
+        <label for="payCodeInput">License key or Pro code</label>
         <div class="pay-code-row">
-          <input id="payCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="60" placeholder="FOLIO-PRO-…">
+          <input id="payCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="120" placeholder="Paste your license key">
           <button type="submit" class="btn btn-ink btn-sm">Activate</button>
         </div>
         <p class="pay-error" id="payError" role="alert" hidden></p>
@@ -1668,6 +1817,9 @@
         </div>`;
     }
     const ref = orderReference();
+    const email = PRO_CONFIG.transferEmail || 'support@folio.cv';
+    const subject = encodeURIComponent(`Folio Pro payment — ${ref}`);
+    const body = encodeURIComponent(`Hi, I sent ${PRO_CONFIG.price} to ${pay.ibanPretty} with reference ${ref}. Please send my license key.`);
     const linkButton = pay.link
       ? `<a class="btn btn-gold btn-block" href="${esc(pay.link)}" target="_blank" rel="noopener" data-autofocus>Open Revolut payment page — ${esc(PRO_CONFIG.price)}</a>`
       : '';
@@ -1683,15 +1835,14 @@
         <li>Open your bank app or Revolut.</li>
         <li>Transfer <b>${esc(PRO_CONFIG.price)}</b> to the IBAN above.</li>
         <li>Add reference <b>${esc(ref)}</b> so the payment is matched.</li>
+        <li>Email your receipt to <a href="mailto:${esc(email)}?subject=${subject}&amp;body=${body}">${esc(email)}</a> with that reference — you get a license key back.</li>
       </ol>` : '';
-    const unlockClass = pay.link ? 'btn-ink' : 'btn-gold';
-    const unlockLabel = pay.link && !pay.iban ? `I have paid — unlock Pro on this device` : `I have sent ${esc(PRO_CONFIG.price)} — unlock Pro`;
     const heading = pay.link ? `Pay ${esc(PRO_CONFIG.price)} with Revolut` : `Pay ${esc(PRO_CONFIG.price)} by bank transfer`;
     const intro = pay.link && pay.iban
-      ? 'Use the Revolut payment page or transfer to the IBAN below. Then confirm to unlock Pro on this device.'
+      ? 'Pay on the Revolut payment page or transfer to the IBAN below. Then email your receipt to receive a license key.'
       : pay.link
-        ? 'Complete the payment on Revolut, then confirm below.'
-        : 'Transfer the one-time payment to our Revolut account. Your Pro unlock applies to this device.';
+        ? 'Complete the payment on Revolut, then email your receipt to receive a license key.'
+        : 'Transfer the one-time payment to our Revolut account, then email your receipt to receive a license key.';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <button type="button" class="pay-back" data-pay="offer">← Back</button>
       <div class="pay-head">
@@ -1700,25 +1851,26 @@
         <p>${intro}</p>
       </div>
       <div class="pay-order">
-        <div><b>Folio Pro</b><span>One-time unlock on this device</span></div>
+        <div><b>Folio Pro</b><span>One-time unlock, license key by email</span></div>
         <b>${esc(PRO_CONFIG.price)}</b>
       </div>
       ${linkButton}
-      ${pay.link ? `<p class="pay-link-hint">Enter <b>${esc(PRO_CONFIG.price)}</b> on the Revolut page, then come back and confirm below.</p>` : ''}
+      ${pay.link ? `<p class="pay-link-hint">Enter <b>${esc(PRO_CONFIG.price)}</b> on the Revolut page, then email your receipt to receive your key.</p>` : ''}
       ${linkButton && transferBlock ? '<div class="pay-or"><span>or transfer by bank</span></div>' : ''}
       ${transferBlock}
-      <p class="pay-error" id="payError" role="alert" hidden></p>
-      <button type="button" class="btn ${unlockClass} btn-block" data-pay="sent" ${pay.link ? '' : 'data-autofocus'}>${unlockLabel}</button>
-      <p class="pay-note"><b>One-time payment.</b> Your Pro unlock lives in this browser. Payments go straight to Revolut — this site never asks for card details and never uploads your CV.</p>`;
+      <button type="button" class="btn btn-ink btn-block" data-pay="activate">I have my license key →</button>
+      <p class="pay-note"><b>Why a license key?</b> Pro unlocks only after a key is checked against the store — refunds and chargebacks get turned off automatically. The site never asks for card details and never uploads your CV.</p>`;
   }
 
   function paywallSuccessHTML(){
     const tplName = pendingTemplate ? (TEMPLATE_META.find(t => t.id === pendingTemplate) || {}).name : '';
+    const lic = pro && pro.license;
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-success">
         <span class="pay-success-icon">${ICONS.check}</span>
         <h2 id="payTitle">Pro is active</h2>
         <p>All 10 templates and watermark-free PDFs are unlocked on this device.${tplName ? ` The <b>${esc(tplName)}</b> template is ready for you.` : ''}</p>
+        ${lic && lic.email ? `<p class="pay-success-lic">License verified for <b>${esc(lic.email)}</b>.</p>` : ''}
         <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>${tplName ? 'Open this template' : 'Start building'}</button>
       </div>`;
   }
@@ -1726,6 +1878,15 @@
   function paywallManageHTML(){
     const since = pro && pro.since ? new Date(pro.since) : null;
     const when = since && !isNaN(since) ? ` since ${since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+    const lic = pro && pro.license;
+    const masked = lic && lic.key
+      ? (lic.key.length > 12 ? `${lic.key.slice(0, 4)}…${lic.key.slice(-4)}` : lic.key)
+      : '';
+    const licBlock = lic && lic.key ? `
+      <div class="pay-transfer" aria-label="License details">
+        <div class="pay-transfer-row"><span>License</span><b class="pay-mono">${esc(masked)}</b></div>
+        ${lic.email ? `<div class="pay-transfer-row"><span>Email</span><b>${esc(lic.email)}</b></div>` : ''}
+      </div>` : '';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
@@ -1735,8 +1896,9 @@
       <ul class="pay-list">
         <li>${ICONS.check}<span><b>10 of 10 templates</b> available in the editor.</span></li>
         <li>${ICONS.check}<span><b>Watermark-free PDFs</b> on every template.</span></li>
-        <li>${ICONS.check}<span><b>Stored locally</b> — your Pro status lives in this browser.</span></li>
+        <li>${ICONS.check}<span><b>${lic && lic.key ? 'License verified online' : 'Pro code applied'} — stored in this browser.</span></li>
       </ul>
+      ${licBlock}
       <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>Start building</button>
       <div class="pay-alt"><button type="button" class="link-btn pay-danger" data-pay="deactivate">Turn off Pro on this device</button></div>`;
   }
@@ -1772,6 +1934,7 @@
     payModal.classList.remove('open');
     payModal.setAttribute('aria-hidden', 'true');
     payModal.inert = true;
+    payShowCode = false;
     if (pendingTemplate && isPro() && !isLocked(pendingTemplate)){
       state.template = pendingTemplate;
       pendingTemplate = null;
@@ -1794,10 +1957,11 @@
 
     const toggle = e.target.closest('[data-pay-toggle-code]');
     if (toggle){
+      payShowCode = !payShowCode;
       const form = $('#payCodeForm');
       if (form){
-        form.hidden = !form.hidden;
-        if (!form.hidden) $('#payCodeInput').focus();
+        form.hidden = !payShowCode;
+        if (payShowCode) $('#payCodeInput').focus();
       }
       return;
     }
@@ -1815,13 +1979,15 @@
     const step = act.dataset.pay;
 
     if (step === 'checkout'){
+      payShowCode = false;
       payView = 'checkout'; renderPaywall(); focusPaywall(); return;
     }
     if (step === 'offer'){ payView = 'offer'; renderPaywall(); focusPaywall(); return; }
-    if (step === 'sent'){
-      const ref = orderReference();
-      activatePro('REVOLUT-' + ref);
-      payView = 'success'; renderPaywall(); focusPaywall(); return;
+    if (step === 'activate'){
+      payView = 'offer'; payShowCode = true; renderPaywall();
+      const input = $('#payCodeInput');
+      if (input) input.focus();
+      return;
     }
     if (step === 'done'){ closePaywall(); return; }
     if (step === 'deactivate'){
@@ -1831,18 +1997,43 @@
     }
   });
 
-  payModal.addEventListener('submit', e => {
+  payModal.addEventListener('submit', async e => {
     if (e.target.id !== 'payCodeForm') return;
     e.preventDefault();
+    const form = e.target;
     const input = $('#payCodeInput');
-    const code = normalizeCode(input ? input.value : '');
+    const btn = form.querySelector('button[type="submit"]');
+    const raw = input ? input.value.trim() : '';
+    if (!raw){
+      showPayError('Enter your license key or Pro code.');
+      return;
+    }
+    const code = normalizeCode(raw);
     if (isValidCode(code)){
       activatePro(code);
+      payShowCode = false;
+      payView = 'success'; renderPaywall();
+      focusPaywall();
+      return;
+    }
+    if (btn && btn.disabled) return;
+    if (btn){ btn.disabled = true; btn.textContent = 'Checking…'; }
+    let result;
+    try {
+      result = await verifyLicenseKey(raw);
+    } catch (err){
+      result = { ok: false, error: 'Could not verify that license key. Try again.' };
+    }
+    if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'Activate'; }
+    if (result.ok){
+      activatePro('LICENSE', result.license);
+      payShowCode = false;
       payView = 'success'; renderPaywall();
       focusPaywall();
     } else {
-      showPayError('That code is not valid. Check it and try again.');
-      if (input){ input.focus(); input.select(); }
+      showPayError(result.error || 'That license key is not valid. Check it and try again.');
+      const again = $('#payCodeInput');
+      if (again){ again.focus(); again.select(); }
     }
   });
 
@@ -1855,6 +2046,7 @@
      ============================================================ */
   function openPrintModal(){
     renderPreview();
+    if (isPro() && pro && pro.license && licenseStale(pro.license)) revalidateLicense();
     const pages = pageCount();
     const status = $('#printStatus');
     status.textContent = pages > 1
@@ -1978,41 +2170,35 @@
     const params = new URLSearchParams(location.search);
     let changed = false;
     let openUpgrade = false;
-    let openSuccess = false;
+    let pendingLicense = '';
     const codeParam = params.get('code');
     const tplParam = params.get('template');
     const upgradeParam = params.get('upgrade') === '1' || params.get('pro') === '1';
     const paidParam = params.get('paid') === '1';
-    // ?paid=1 is a return marker for a configured Revolut payment link only.
-    // Without a link there is nothing to return from, so the parameter is ignored.
-    const returnUnlock = paidParam && !!paymentDetails().link;
+    const licenseParam = params.get('license');
 
     if (codeParam){
       const code = normalizeCode(codeParam);
       if (isValidCode(code) && !isPro()){
-        pro = { pro: true, code, since: new Date().toISOString() };
+        pro = { pro: true, code, license: null, since: new Date().toISOString() };
         storePro(pro);
         clearOrderRef();
         mirrorProToAccount(true);
       }
     }
-    if (returnUnlock && !isPro()){
-      pro = { pro: true, code: 'REVOLUT-RETURN', since: new Date().toISOString() };
-      storePro(pro);
-      clearOrderRef();
-      mirrorProToAccount(true);
-    }
+    // ?paid=1 is a return marker: it opens the license-key form, it does not unlock.
+    if (paidParam && !isPro()){ payShowCode = true; openUpgrade = true; }
+    if (licenseParam) pendingLicense = String(licenseParam).trim().slice(0, 120);
     if (tplParam && TEMPLATES.includes(tplParam)){
       if (isLocked(tplParam)) pendingTemplate = tplParam;
       else { state.template = tplParam; changed = true; }
     }
     if (upgradeParam) openUpgrade = true;
-    if (returnUnlock && isPro()) openSuccess = true;
 
-    if (codeParam || tplParam || params.has('upgrade') || params.has('pro') || paidParam){
+    if (codeParam || tplParam || params.has('upgrade') || params.has('pro') || paidParam || licenseParam){
       history.replaceState(null, '', location.pathname + location.hash);
     }
-    return { changed, openUpgrade, openSuccess };
+    return { changed, openUpgrade, pendingLicense };
   }
 
   // Logging into an account that already has Pro restores the unlock on this device.
@@ -2032,8 +2218,24 @@
   renderEditor({ keepOpen: false });
   renderPreview();
   if (boot.changed) saveState();
-  if (boot.openSuccess) openPaywall('success');
-  else if (boot.openUpgrade || pendingTemplate) openPaywall(isPro() ? 'manage' : 'offer');
+  if (boot.pendingLicense && !isPro()){
+    payShowCode = true;
+    openPaywall('offer');
+    verifyLicenseKey(boot.pendingLicense).then(result => {
+      if (result.ok){
+        activatePro('LICENSE', result.license);
+        payShowCode = false;
+        payView = 'success'; renderPaywall(); focusPaywall();
+      } else {
+        const input = $('#payCodeInput');
+        if (input) input.value = boot.pendingLicense;
+        showPayError(result.error || 'That license key is not valid. Check it and try again.');
+      }
+    });
+  } else if (boot.openUpgrade || pendingTemplate || boot.pendingLicense){
+    openPaywall(isPro() ? 'manage' : 'offer');
+  }
+  if (isPro()) revalidateLicense();
 
   requestAnimationFrame(() => { fit(); });
   window.addEventListener('load', () => fit());

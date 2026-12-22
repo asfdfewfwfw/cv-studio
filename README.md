@@ -2,7 +2,7 @@
 
 A CV builder that runs entirely in your browser. Start free with three templates, watch your CV take shape live on a real A4 page, and download it as a PDF. Folio Pro unlocks all ten designs, every accent colour and watermark-free PDFs for one payment. No backend, no tracking, no build step.
 
-**Live:** <https://asfdfewfwfw.github.io/cv-studio/> — static site hosted on GitHub Pages from this repository's `main` branch. The server only serves the files in this folder; your CV, account and Pro status never leave your browser.
+**Live:** <https://asfdfewfwfw.github.io/cv-studio/> — static site hosted on GitHub Pages from this repository's `main` branch. The server only serves the files in this folder; your CV and account never leave your browser. The only online check is the license-key verification against the store (Gumroad or Lemon Squeezy).
 
 ![Folio — Your CV deserves better](assets/og-image.png)
 
@@ -21,7 +21,7 @@ Double-click `Start Folio.bat` (or open `index.html` directly). The script opens
 | File | What it is |
 |---|---|
 | `index.html` | Landing page: hero with live CV sheets, stats, highlighted templates, three-step workflow, before/after, Pro band, features, testimonials, FAQ and final CTA. |
-| `app.html` | The CV editor: details form, live A4 preview, template and accent selection, PDF print flow, Pro paywall and Revolut checkout. |
+| `app.html` | The CV editor: details form, live A4 preview, template and accent selection, PDF print flow, Pro paywall, license-key activation and Revolut transfer fallback. |
 | `templates.html` | All ten templates with mini previews, tags, free/Pro labels and direct use buttons. |
 | `pricing.html` | Free vs Pro comparison, plan cards, value props, guarantee, billing FAQ and upgrade CTA. |
 | `themas.html` / `prijzen.html` | Tiny English redirect stubs kept so old Dutch links land on `templates.html` / `pricing.html`. |
@@ -45,23 +45,26 @@ All pages use relative paths and share `assets/css/site.css` for the marketing p
 
 Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creative. ATS, Minimal and Elegant are intentionally text-only.
 
-## Accounts, Pro & Revolut checkout
+## Accounts, Pro & checkout (license keys)
 
 - **Price:** €9.99 one-time — €29 regular price, shown as 66% off during the launch offer. No subscription. Price strings live in `PRO_CONFIG` in `assets/js/app.js` and in the shared copy in `site.js`.
 - **Locking:** the seven Pro templates appear in the editor and on `templates.html` with a lock. Clicking one opens the paywall offer.
-- **Revolut checkout:** payments go directly to the Revolut account configured in `PRO_CONFIG.payment`:
-  - `bank`: `Revolut`
-  - `iban`: `NL78REVO4930565251` (shown in checkout as `NL78 REVO 4930 5652 51`, mod-97 checksum valid)
-  - `holder`: `Vince d` (the display name shown on the Revolut.me payment page; change it if the full account-holder name is needed for bank transfers)
-  - `link`: `https://revolut.me/vinced08` — the **Open Revolut payment page** button opens this in a new tab; Revolut handles card, Apple Pay and Revolut-balance payments there. Only `https://` links are accepted.
-- **Checkout flow:** **Continue to Revolut checkout** shows the amount (€9.99), an **Open Revolut payment page — €9.99** button, and the bank-transfer fallback (IBAN, account holder, copy button and a generated payment reference `FOLIO-XXXXXX`, stored in `localStorage` under `folio.order.ref.v1`). The buyer pays on Revolut or sends the transfer from their bank, comes back, and taps **I have sent €9.99 — unlock Pro**. Pro activates on this device and mirrors to the logged-in account. Because the site is static, there is no server-side payment verification — the confirmation button is an honour-system unlock, and there is no backend to hold funds or card details.
-- **Return marker:** `app.html?paid=1` unlocks Pro and shows the success screen because `payment.link` is configured. If the link is removed, `?paid=1` is ignored and stripped from the URL.
-- **Pro codes:** in the paywall, choose **I already have a Pro code**. Codes are checked case-insensitively with spaces ignored. The support/override code `FOLIO-PRO-2026` is kept in `PRO_CONFIG.codes`. It is deliberately not shown in page copy, Fenn chat, or tests that read as marketing; like all client-side unlocks it is visible in the JavaScript source and is not a security boundary. After it is used, the Pro status opens the manage view.
+- **License check:** Pro is unlocked by a **license key**, not a free-for-all confirmation button. Keys are verified online against the store before Pro turns on. Configure `PRO_CONFIG.license` in `assets/js/app.js`:
+  - `provider`: `'gumroad'` (default) or `'lemonsqueezy'`.
+  - `productId`: your Gumroad product ID. Create the product on Gumroad, enable **license keys** in the product settings, and paste the ID here.
+  - `checkoutUrl`: your checkout page, e.g. `https://yourname.gumroad.com/l/folio-pro`. When set, the offer shows **Buy Folio Pro — €9.99** and the Revolut transfer becomes the secondary button.
+  - `recheckHours`: how often a stored key is re-verified (default `24`).
+- **Verification:** `verifyLicenseKey()` POSTs to `https://api.gumroad.com/v2/licenses/verify` (or Lemon Squeezy's `https://api.lemonsqueezy.com/v1/licenses/validate`) straight from the browser — both APIs send `Access-Control-Allow-Origin: *`, so no backend is needed. Unknown, refunded, chargebacked, disputed, expired or disabled keys are rejected. The verified key, email, product ID and timestamp are stored under `folio.pro.v1` and mirrored to the local account.
+- **Re-check:** on load and before opening the print dialog, a key older than `recheckHours` is re-verified. A refunded/chargebacked key revokes Pro automatically. A network failure never revokes Pro — it keeps the local unlock and retries later.
+- **Before Gumroad is configured:** `productId` and `checkoutUrl` are empty, so license verification reports "not configured" and only the support code works. Fill in both in `PRO_CONFIG.license` to switch on automatic payments and license delivery.
+- **Revolut transfer (manual fallback):** `PRO_CONFIG.payment` holds `bank: 'Revolut'`, `holder: 'Vince d'`, `iban: 'NL78REVO4930565251'` and `link: 'https://revolut.me/vinced08'`. **Pay by Revolut transfer** shows the Revolut payment-page button, IBAN, generated reference `FOLIO-XXXXXX` (stored under `folio.order.ref.v1`) and the support email `PRO_CONFIG.transferEmail` (`support@folio.cv`). The buyer pays and emails their receipt; you reply with a license key from the store and they activate it. There is no untrusted self-unlock button.
+- **Pro codes:** in the paywall, choose **I have a license key** and enter a license key or support code. Support codes (`PRO_CONFIG.codes`, currently `FOLIO-PRO-2026`) activate without a network check. They are deliberately not shown in page copy, Fenn chat or marketing; like any client-side unlock they are visible in the JS source and are not a security boundary.
+- **Honest security note:** GitHub Pages is a static host. The UI no longer offers a one-click unlock, and keys are checked against the store, so casual bypass is gone — but code that runs in the browser can still be modified by a determined user (DevTools / localStorage). Do not put secrets in this repo; the Gumroad product ID and checkout URL are public by design.
 - **Local accounts:** visitors can register and log in from the nav (email, name, password). Accounts live in `localStorage` under `folio.users.v1`; the session is `folio.session.v1`. Registering is optional, and an account with Pro keeps Pro across logins on the same browser.
-- **Pro storage:** local Pro status lives under `folio.pro.v1` (older `cvstudio.pro.v1` values are migrated on read).
-- **Managing Pro:** **Pro active** in the top bar opens the manage view, where you can turn Pro off on this device. CV data is untouched; a Pro-only template falls back to Premium.
+- **Pro storage:** `folio.pro.v1` stores `{ pro, code, license: { key, provider, productId, email, verifiedAt, purchaseAt }, since }`; older `cvstudio.pro.v1` values are migrated on read.
+- **Managing Pro:** **Pro active** in the top bar opens the manage view, which shows the masked license key and email, and lets you turn Pro off on this device. CV data is untouched; a Pro-only template falls back to Premium.
 - **Watermark:** the free version prints a small footer watermark (`Made with Folio · free version`). Pro removes it and the print dialog confirms Pro is active.
-- **URL parameters:** `app.html?upgrade=1` (or `?pro=1`) opens the paywall, `app.html?template=<id>` selects a template (opening the paywall first if it is Pro-only) and `app.html?code=<code>` activates Pro immediately. Parameters are stripped from the URL afterwards.
+- **URL parameters:** `app.html?upgrade=1` (or `?pro=1`) opens the paywall, `app.html?template=<id>` selects a template (opening the paywall first if it is Pro-only), `app.html?code=<code>` applies a support code, `app.html?license=<key>` verifies a license key automatically and `app.html?paid=1` opens the offer with the key form ready (it never unlocks anything by itself). Parameters are stripped from the URL afterwards.
 
 ## What it does
 
@@ -73,7 +76,7 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 - **Mobile & tablet** — the editor switches to separate **Edit** and **Preview** tabs on small screens, with a sticky top bar.
 - **Themes** — light and dark mode via the sun/moon button; the CV paper itself stays white for print. Preference is stored under `folio.theme.v1`.
 - **Fenn** — the built-in fox assistant answers questions about templates, pricing, Pro, PDFs, privacy, accounts and checkout from a fixed local playbook. No network calls.
-- **Paywall and local auth** — registration, login, logout, Revolut checkout and Pro management are fully interactive and stored locally. There is no backend.
+- **Paywall and local auth** — registration, login, logout, license-key verification, Revolut transfer fallback and Pro management are interactive and stored locally. There is no backend.
 
 ## Saving a PDF
 
@@ -92,11 +95,11 @@ Most browsers remember these settings, so next time is quicker. `Ctrl+P` also wo
 
 ## Privacy
 
-- All CV data, account records, Pro status and the checkout reference stay in your browser's `localStorage`. The web server only serves the static site files — your CV is never uploaded to it, stored on it, or sent anywhere.
-- The site loads no external fonts, scripts, images or network requests, so it works fully offline (apart from the optional Revolut payment page opened in a new tab if a payment link is configured).
+- All CV data, account records, Pro status, license record and the checkout reference stay in your browser's `localStorage`. The web server only serves the static site files — your CV is never uploaded to it, stored on it, or sent anywhere.
+- The site loads no external fonts, scripts, images or trackers. The only network requests are the license-key check against Gumroad/Lemon Squeezy (when you activate or re-check a key) and the payment page you choose to open; without those it works fully offline.
 - Storage is per browser and per device. Clearing browser data removes your CV, account and Pro status — export a backup first from the bottom of the editor.
 - Profile photos are resized locally and stored as a data URL in the same browser storage. Oversized photos are dropped gracefully without losing the rest of the CV.
-- Checkout shows only our Revolut IBAN and a random reference. It never asks for card details. The transfer itself happens in the buyer's bank or Revolut, not on this site.
+- Checkout never asks for card details on this site. Card, Apple Pay, iDEAL and Revolut payments happen on the store's hosted checkout page, or by bank transfer to the Revolut IBAN with the generated reference.
 
 ## Deploying
 
@@ -107,7 +110,7 @@ The folder is a plain static site. It is deployed on **GitHub Pages**:
 
 To publish a change, commit and push to `main`; Pages rebuilds automatically. `og:image`, `og:url` and `canonical` tags point at the GitHub Pages address; update them if you move to another host. All app paths are relative, so the site also works in a subfolder or on a custom domain.
 
-Other static hosts (Netlify Drop, Cloudflare Pages, Vercel) work without changes, as long as the host serves static files only. Any custom feature that must verify payments server-side would need a backend or Revolut Business API — this project intentionally has none.
+Other static hosts (Netlify Drop, Cloudflare Pages, Vercel) work without changes, as long as the host serves static files only. License verification runs directly against the store's CORS-enabled API, so no server is required; if you later want the Pro content itself served only after a server-side check, that would need a backend or edge function (for example a Cloudflare Worker).
 
 ## Project structure
 
@@ -136,9 +139,9 @@ No dependencies, no build tool. Marketing pages load `app.css` (shared tokens an
 - **App colours and base styles:** edit the variables in `:root` at the top of `assets/css/app.css`. The marketing theme lives in `assets/css/site.css`; dark shell overrides sit at the bottom of `app.css`.
 - **Sample data:** the `DEMO` object near the top of `assets/js/app.js` holds the fictional Alex Morgan CV used as the starting preview.
 - **Templates:** CV markup lives in `assets/css/app.css` under the `CV-TEMPLATES` banner; the HTML is generated by the `*Template()` functions in `assets/js/app.js` (`premiumTemplate`, `editorialTemplate`, `atsTemplate`, `modernTemplate`, `boldTemplate`, `minimalTemplate`, `elegantTemplate`, `techTemplate`, `executiveTemplate`, `creativeTemplate`). To add one, extend `TEMPLATE_META`, write the renderer and add the CSS.
-- **Paywall, codes & payments:** price, regular price, discount, payment details and codes are in `PRO_CONFIG` in `assets/js/app.js`. `payment.link` holds `https://revolut.me/vinced08`, `payment.iban` holds the Revolut IBAN and `payment.holder` the account-holder name. Backend-free activation lives in `activatePro` / `deactivatePro`. Paywall copy is in `paywallOfferHTML()`, `paywallCheckoutHTML()`, `paywallSuccessHTML()` and `paywallManageHTML()`. Keep Fenn's payment reply in `assets/js/site.js` in sync if the flow changes.
+- **Paywall, codes & payments:** price, regular price, discount, payment details, license store config and codes are in `PRO_CONFIG` in `assets/js/app.js`. `license.provider`, `license.productId` and `license.checkoutUrl` drive online license-key verification and the Buy button; `payment.link` holds `https://revolut.me/vinced08`, `payment.iban` the Revolut IBAN, `payment.holder` the account-holder name and `transferEmail` the receipt email for transfer buyers. Activation lives in `verifyLicenseKey`, `revalidateLicense`, `activatePro` and `deactivatePro`. Paywall copy is in `paywallOfferHTML()`, `paywallCheckoutHTML()`, `paywallSuccessHTML()` and `paywallManageHTML()`. Keep Fenn's payment reply in `assets/js/site.js` in sync if the flow changes.
 - **Accounts:** auth logic and storage keys are in `assets/js/site.js` (`folio.users.v1`, `folio.session.v1`), exposed as `window.FolioAuth`. Note this is a local auth layer, not a security boundary.
-- **Your own data:** fill it in through the editor. CV data is stored under `folio.cv.v1`; Pro status under `folio.pro.v1`; checkout reference under `folio.order.ref.v1`.
+- **Your own data:** fill it in through the editor. CV data is stored under `folio.cv.v1`; Pro status and license record under `folio.pro.v1`; checkout reference under `folio.order.ref.v1`.
 
 ## Tips
 
