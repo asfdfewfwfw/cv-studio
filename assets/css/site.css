@@ -730,6 +730,8 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
 
 /* ---------- Pricing page ---------- */
 .price-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:24px; max-width:920px; margin:0 auto; align-items:stretch; }
+/* Folio is free, so the pricing page shows one plan instead of two. */
+.price-grid.single{ grid-template-columns:minmax(0, 1fr); max-width:640px; }
 .plan{
   position:relative; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line);
   border-radius:20px; padding:30px 28px;

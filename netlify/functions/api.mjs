@@ -261,12 +261,11 @@ export default async (req) => {
     return json({
       ok: true,
       service: 'folio',
-      free: false,
+      free: true,
       accounts: true,
-      paid: true,
+      paid: false,
       proBundle: 'static',
-      mail: Boolean(RESEND_KEY),
-      price: pricePayload()
+      mail: Boolean(RESEND_KEY)
     });
   }
 
@@ -346,16 +345,21 @@ export default async (req) => {
     return json({ ok: true }, 200, { 'set-cookie': clearCookie });
   }
 
+  /* Folio is free: the paid tier is retired, so the checkout reports that
+     instead of quoting a price nobody can pay. */
   if (path === '/api/billing' && req.method === 'GET') {
     const found = await currentUser(req);
     if (!found) return json({ error: 'Not signed in.' }, 401);
     return json({
       ok: true,
+      free: true,
       user: publicUser(found.user),
-      payments: await userPayments(found.user),
-      revolut: { ...REVOLUT, ...pricePayload() },
-      price: pricePayload()
+      payments: await userPayments(found.user)
     });
+  }
+
+  if (path.startsWith('/api/billing/revolut/') && req.method === 'POST') {
+    return json({ error: 'Folio is free — there is nothing to buy.' }, 410);
   }
 
   if (path === '/api/billing/revolut/start' && req.method === 'POST') {

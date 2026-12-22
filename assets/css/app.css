@@ -1028,12 +1028,9 @@ button:focus-visible, summary:focus-visible, a:focus-visible{
     transform:none !important; box-shadow:none !important; margin:0 !important;
   }
   .paper, .paper *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
-  body:not(.is-pro) .print-watermark{
-    display:block !important; position:fixed; left:0; right:0; bottom:4mm; z-index:9999;
-    text-align:center; font-family:var(--sans); font-size:7pt; letter-spacing:.08em;
-    color:#8b8f97; pointer-events:none;
-  }
-  body.is-pro .print-watermark{ display:none !important; }
+  /* Folio is free — the print watermark is retired. The rule stays so a paid
+     tier can be switched back on without touching the stylesheet. */
+  .print-watermark{ display:none !important; }
   .cvp-sec > h2, .cve-sec > h2, .ats-sec > h2,
   .cvm-sec > h2, .cvb-sec > h2, .cvm2-sec > h2, .cve2-sec > h2,
   .cvt-sec > h2, .cve3-sec > h2, .cvc-sec > h2{ break-after:avoid; page-break-after:avoid; }

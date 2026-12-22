@@ -47,6 +47,7 @@
     tokenError: $('#admTokenError'),
     tokenBtn: $('#admTokenBtn'),
     usersCard: $('#admUsersCard'),
+    paymentsCard: $('#admPaymentsCard'),
     mailCard: $('#admMailCard'),
     mailState: $('#admMailState'),
     mailResult: $('#admMailResult'),
@@ -225,8 +226,8 @@
   async function boot(){
     showOnly('loading');
     const health = await api('/api/health');
-    const paid = health.ok && health.data && health.data.paid === true && health.data.free !== true;
-    if (!paid){
+    const functions = health.ok && health.data && health.data.accounts === true;
+    if (!functions){
       mode = 'server';
       els.tokenForm.hidden = true;
       await checkSession();
@@ -234,14 +235,24 @@
     }
     mode = 'token';
     els.loginForm.hidden = true;
-    els.mailCard.hidden = false;
+    /* Folio is free, so there is no checkout to review and no approval mail
+       to send. The panel is account management only until a paid tier returns. */
+    const freeProduct = health.data.free === true;
+    els.paymentsCard.hidden = freeProduct;
+    els.mailCard.hidden = freeProduct;
+    if (freeProduct){
+      if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
+      if (els.statFree) els.statFree.closest('.adm-stat').hidden = true;
+      if (els.statRevenue) els.statRevenue.closest('.adm-stat').hidden = true;
+      if (els.statAwaiting) els.statAwaiting.closest('.adm-stat').hidden = true;
+    }
     els.mailState.textContent = (health.data && health.data.mail === true)
       ? 'Provider: configured. Send a test to confirm delivery.'
       : 'Provider: no RESEND_API_KEY set — approvals still work, the buyer just is not mailed.';
     adminToken = readToken();
     if (!adminToken){
       syncHeader();
-      showGate('Admin token required', 'This site runs on Netlify Functions. Paste the FOLIO_ADMIN_TOKEN value set in Netlify to review payments.', { login: false });
+      showGate('Admin token required', 'This site runs on Netlify Functions. Paste the FOLIO_ADMIN_TOKEN value set in Netlify to review accounts.', { login: false });
       return;
     }
     syncHeader();
