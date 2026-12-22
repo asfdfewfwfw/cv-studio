@@ -2,9 +2,9 @@
 
 A CV builder that keeps your CV in your browser and enforces Pro on the server. Start free with three templates, watch your CV take shape live on a real A4 page, and download it as a PDF. Folio Pro unlocks all ten designs, every accent colour and watermark-free PDFs for one €9.99 payment via Revolut.
 
-Payments are approved by an admin, and Pro access is tied to a server-side Folio account. On the full server deployment the Pro template bundle lives behind a login/plan check (`protected/pro.js`, served only through `/api/pro/bundle.js`). Backend-less static builds (GitHub Pages, unzipped `Start Folio.bat` fallback) detect that no Folio server is reachable and unlock the local Pro mirror (`assets/js/pro-static.js`) so everything stays usable for free; the Python server blocks that mirror and enforces accounts/payments instead.
+Payments are approved by an admin, and Pro access is tied to a server-side Folio account. On the full server deployment the Pro template bundle lives behind a login/plan check (`protected/pro.js`, served only through `/api/pro/bundle.js`). Backend-less static builds (`folio-cv-builder.netlify.app`, the GitHub Pages mirror, unzipped `Start Folio.bat` fallback) detect that no Folio server is reachable and unlock the local Pro mirror (`assets/js/pro-static.js`) so everything stays usable for free; the Python server blocks that mirror and enforces accounts/payments instead.
 
-**Live static build (all features unlocked, no backend):** <https://asfdfewfwfw.github.io/cv-studio/> — GitHub Pages serves the public front end. There is no Python process on Pages, so the editor detects static mode, loads the public Pro mirror and unlocks all 10 templates, every accent and watermark-free PDF locally in the browser. Accounts, Revolut payments, admin approval and server-enforced Pro need the Python backend described below.
+**Live static build (all features unlocked, no backend):** <https://folio-cv-builder.netlify.app/> — canonical public URL with the Folio name. The GitHub Pages mirror lives at <https://asfdfewfwfw.github.io/cv-studio/>. There is no Python process on either static host, so the editor detects static mode, loads the public Pro mirror and unlocks all 10 templates, every accent and watermark-free PDF locally in the browser. Accounts, Revolut payments, admin approval and server-enforced Pro need the Python backend described below.
 
 ![Folio — Your CV deserves better](assets/og-image.png)
 
@@ -51,7 +51,8 @@ Environment variables:
 | `themas.html` / `prijzen.html` | English redirect stubs for old Dutch URLs. |
 | `server.py` | Python stdlib backend: static server + JSON API + SQLite + gated Pro bundle. **Never publish this file.** |
 | `protected/pro.js` | Private Pro template bundle, served only at `/api/pro/bundle.js` to signed-in Pro accounts. **Never publish this file.** |
-| `assets/js/pro-static.js` | Public static mirror of the Pro bundle, used only when no Folio backend is reachable (GitHub Pages/static zip). The Python server blocks this path with 404. |
+| `assets/js/pro-static.js` | Public static mirror of the Pro bundle, used only when no Folio backend is reachable (Netlify/GitHub Pages/static zip). The Python server blocks this path with 404. |
+| `robots.txt` / `sitemap.xml` | Crawler rules and canonical sitemap for `https://folio-cv-builder.netlify.app/`. |
 
 All pages share `assets/css/site.css` (tokens, marketing, auth modal, Fenn chat), `assets/css/app.css` (editor shell, three free templates, paywall, print rules, dark mode) and `assets/js/site.js` (sprite, theme, nav, auth, revoke/refresh, Fenn). The editor adds `assets/js/app.js`; the admin panel adds `assets/js/admin.js` and `assets/css/admin.css`.
 
@@ -151,9 +152,9 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 
 ## Deploying
 
-### Static (all features unlocked) — GitHub Pages
+### Static (all features unlocked) — folio-cv-builder.netlify.app + GitHub Pages
 
-The public repository's `main` branch publishes `index.html`, `app.html`, `templates.html`, `pricing.html`, marketing assets, the editor code and `assets/js/pro-static.js` to <https://asfdfewfwfw.github.io/cv-studio/>. There is no Python process on Pages, so registration/login, `/api/*`, `/admin` and server-side payments do not run there. Instead `assets/js/app.js` probes `/api/health`, sees no Folio backend, sets static mode and unlocks all 10 templates, every accent + custom colour and watermark-free PDFs locally for free. `server.py`, `protected/` and `data/` stay ignored by `.gitignore` and must never be pushed to the public repo or Pages output; the Python server blocks `assets/js/pro-static.js` and enforces the paid Pro flow.
+The canonical public site is <https://folio-cv-builder.netlify.app/>, deployed to Netlify from the public-only build (never the private server directory). The public repository's `main` branch also mirrors the same pages at <https://asfdfewfwfw.github.io/cv-studio/>, and canonical/og links point to `folio-cv-builder.netlify.app`. There is no Python process on either static host, so registration/login, `/api/*`, `/admin` and server-side payments do not run there. Instead `assets/js/app.js` probes `/api/health`, sees no Folio backend, sets static mode and unlocks all 10 templates, every accent + custom colour and watermark-free PDFs locally for free. `server.py`, `protected/` and `data/` stay ignored by `.gitignore` and must never be pushed to the public repo or Pages output; the Python server blocks `assets/js/pro-static.js` and enforces the paid Pro flow. `robots.txt` and `sitemap.xml` make the public pages crawlable.
 
 ### Full app (accounts, payments, admin, Pro) — private server
 
