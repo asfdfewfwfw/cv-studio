@@ -752,6 +752,8 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
 .plan-badge .ico{ width:11px; height:11px; }
 .plan-price{ display:flex; align-items:baseline; gap:9px; margin:6px 0 4px; flex-wrap:wrap; }
 .plan-price b{ font-family:var(--serif); font-weight:400; font-size:3rem; line-height:1; }
+/* Georgia renders the euro sign malformed at display sizes; borrow the sans glyph. */
+.plan-price .cur{ font-family:var(--sans); font-size:.62em; font-weight:600; vertical-align:.32em; letter-spacing:0; margin-right:.06em; }
 .plan-price .was{ font-size:.92rem; color:var(--muted); text-decoration:line-through; }
 .plan.pro .plan-price .was{ color:#93a0b4; }
 .plan-price .save{ font-size:.64rem; font-weight:750; letter-spacing:.07em; text-transform:uppercase; background:#e4c17e; color:#13203a; padding:4px 8px; border-radius:999px; }
