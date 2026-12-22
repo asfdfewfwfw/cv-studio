@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio — admin panel</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f6f3ec">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body class="admin">
+
+<header class="adm-top">
+  <a class="adm-brand" href="index.html">
+    <img src="assets/favicon.svg" alt="" width="34" height="34">
+    <span><b>Folio</b><small>Admin panel</small></span>
+  </a>
+  <div class="adm-top-actions">
+    <span class="adm-who" id="admWho" hidden></span>
+    <a class="btn btn-ghost" href="app.html">Open editor</a>
+    <button type="button" class="btn btn-ghost" id="admTheme" aria-label="Toggle colour theme">Theme</button>
+    <button type="button" class="btn btn-danger" id="admLogout" hidden>Sign out</button>
+  </div>
+</header>
+
+<main class="adm-wrap">
+
+  <!-- Loading -->
+  <section class="adm-card adm-gate" id="admLoading">
+    <span class="adm-spinner" aria-hidden="true"></span>
+    <p>Checking your session…</p>
+  </section>
+
+  <!-- Sign in / access gate -->
+  <section class="adm-card adm-gate" id="admGate" hidden>
+    <div class="adm-gate-mark" aria-hidden="true">
+      <img src="assets/favicon.svg" alt="" width="44" height="44">
+    </div>
+    <h1 id="admGateTitle">Admin sign in</h1>
+    <p id="admGateText">Sign in with an admin account to review payments and manage users.</p>
+
+    <form class="adm-login" id="admLoginForm" novalidate>
+      <label for="admEmail">Email</label>
+      <input id="admEmail" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="admin@example.com">
+      <label for="admPassword">Password</label>
+      <input id="admPassword" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Your password">
+      <p class="adm-error" id="admLoginError" role="alert" hidden></p>
+      <button class="btn btn-gold adm-block" type="submit" id="admLoginBtn">Sign in</button>
+    </form>
+
+    <button type="button" class="btn btn-ghost adm-block" id="admRetry" hidden>Try again</button>
+
+    <div class="adm-gate-foot">
+      <a href="index.html">← Back to Folio</a>
+    </div>
+  </section>
+
+  <!-- Admin panel -->
+  <div id="admApp" hidden>
+    <section class="adm-stats" aria-label="Overview statistics">
+      <div class="adm-stat"><span>Users</span><b id="statUsers">—</b></div>
+      <div class="adm-stat"><span>Pro</span><b id="statPro">—</b></div>
+      <div class="adm-stat"><span>Free</span><b id="statFree">—</b></div>
+      <div class="adm-stat"><span>Revenue</span><b id="statRevenue">—</b></div>
+      <div class="adm-stat adm-stat-warn"><span>Awaiting approval</span><b id="statAwaiting">—</b></div>
+    </section>
+
+    <section class="adm-card">
+      <div class="adm-head">
+        <div>
+          <h2>Revolut payments</h2>
+          <p class="adm-sub">Approve a submitted payment to switch that account to Pro. Reject cancels the request.</p>
+        </div>
+        <div class="adm-tools">
+          <input type="search" id="admFilter" class="adm-search" placeholder="Filter by name, email, reference…" aria-label="Filter payments and users" maxlength="120">
+          <button type="button" class="btn btn-ghost" id="admRefresh">Refresh</button>
+          <label class="adm-auto"><input type="checkbox" id="admAuto" checked> Auto-refresh</label>
+        </div>
+      </div>
+      <p class="adm-updated" id="admUpdated"></p>
+      <div class="adm-table-wrap">
+        <table class="adm-table" id="admPayments">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Account</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Payer / note</th>
+              <th>Dates</th>
+              <th class="adm-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admPaymentsBody"></tbody>
+        </table>
+        <p class="adm-empty" id="admPaymentsEmpty" hidden>No payments yet.</p>
+      </div>
+    </section>
+
+    <section class="adm-card">
+      <div class="adm-head">
+        <div>
+          <h2>User accounts</h2>
+          <p class="adm-sub">Change plans, grant admin access or remove accounts. The server enforces every change.</p>
+        </div>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="adm-table" id="admUsers">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Plan</th>
+              <th>Role</th>
+              <th>Joined</th>
+              <th class="adm-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admUsersBody"></tbody>
+        </table>
+        <p class="adm-empty" id="admUsersEmpty" hidden>No accounts match this filter.</p>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<div class="adm-toast" id="admToast" role="status" aria-live="polite" hidden></div>
+
+<script src="assets/js/admin.js"></script>
+</body>
+</html>

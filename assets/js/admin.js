@@ -1,0 +1,470 @@
+/* ============================================================
+   FOLIO — ADMIN PANEL
+   Loads /api/admin/overview, approves Revolut payments and
+   manages accounts. Every action goes through role-gated APIs.
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const $ = sel => document.querySelector(sel);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const THEME_KEY = 'folio.theme.v1';
+  const AUTO_REFRESH_MS = 15000;
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  const els = {
+    loading: $('#admLoading'),
+    gate: $('#admGate'),
+    gateTitle: $('#admGateTitle'),
+    gateText: $('#admGateText'),
+    loginForm: $('#admLoginForm'),
+    retry: $('#admRetry'),
+    loginEmail: $('#admEmail'),
+    loginPassword: $('#admPassword'),
+    loginError: $('#admLoginError'),
+    loginBtn: $('#admLoginBtn'),
+    app: $('#admApp'),
+    who: $('#admWho'),
+    logout: $('#admLogout'),
+    theme: $('#admTheme'),
+    statUsers: $('#statUsers'),
+    statPro: $('#statPro'),
+    statFree: $('#statFree'),
+    statRevenue: $('#statRevenue'),
+    statAwaiting: $('#statAwaiting'),
+    paymentsBody: $('#admPaymentsBody'),
+    paymentsEmpty: $('#admPaymentsEmpty'),
+    usersBody: $('#admUsersBody'),
+    usersEmpty: $('#admUsersEmpty'),
+    filter: $('#admFilter'),
+    refresh: $('#admRefresh'),
+    auto: $('#admAuto'),
+    updated: $('#admUpdated'),
+    toast: $('#admToast')
+  };
+
+  let me = null;
+  let overview = null;
+  let query = '';
+  let busy = false;
+  let toastTimer = null;
+  let autoTimer = null;
+
+  /* ---------- API ---------- */
+
+  async function api(path, options = {}){
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs || 15000);
+    const opts = {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal
+    };
+    if (options.body !== undefined){
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(options.body);
+    }
+    try {
+      const res = await fetch(path, opts);
+      let data = null;
+      try { data = await res.json(); } catch (err){ data = null; }
+      if (!data || typeof data !== 'object') data = { error: 'Unexpected server response. Try again.' };
+      return { ok: res.ok, status: res.status, data };
+    } catch (err){
+      return { ok: false, status: 0, data: { error: 'Could not reach the Folio server. Check your connection and try again.' } };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ---------- Formatting ---------- */
+
+  function money(cents, currency){
+    const amount = (Number(cents) || 0) / 100;
+    try {
+      return new Intl.NumberFormat('en-IE', { style: 'currency', currency: currency || 'EUR' }).format(amount);
+    } catch (err){
+      return '€' + amount.toFixed(2);
+    }
+  }
+
+  function fmtDate(iso){
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  const STATUS_LABEL = {
+    pending: 'Pending',
+    submitted: 'Awaiting approval',
+    paid: 'Paid',
+    canceled: 'Canceled'
+  };
+
+  function statusBadge(status){
+    const key = String(status || 'pending').toLowerCase();
+    const cls = ['pending', 'submitted', 'paid', 'canceled'].includes(key) ? key : 'pending';
+    return `<span class="adm-badge adm-badge-${cls}">${esc(STATUS_LABEL[key] || status || 'Unknown')}</span>`;
+  }
+
+  /* ---------- Toast ---------- */
+
+  function toast(message, isError){
+    if (!els.toast) return;
+    clearTimeout(toastTimer);
+    els.toast.textContent = message || '';
+    els.toast.classList.toggle('is-error', !!isError);
+    els.toast.hidden = !message;
+    if (message){
+      toastTimer = setTimeout(() => { els.toast.hidden = true; }, isError ? 5200 : 3600);
+    }
+  }
+
+  /* ---------- Theme ---------- */
+
+  function applyTheme(theme, persist){
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    if (persist){
+      try { localStorage.setItem(THEME_KEY, next); } catch (err){ /* storage blocked */ }
+    }
+  }
+
+  function initTheme(){
+    let stored = 'light';
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || saved === 'light') stored = saved;
+    } catch (err){ /* storage blocked — default light */ }
+    applyTheme(stored, false);
+    if (els.theme){
+      els.theme.addEventListener('click', () => {
+        const now = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(now, true);
+      });
+    }
+  }
+
+  /* ---------- Gate & session ---------- */
+
+  function showOnly(which){
+    els.loading.hidden = which !== 'loading';
+    els.gate.hidden = which !== 'gate';
+    els.app.hidden = which !== 'app';
+  }
+
+  function showGate(title, text, opts = {}){
+    els.gateTitle.textContent = title;
+    els.gateText.textContent = text;
+    els.loginForm.hidden = opts.login === false;
+    if (els.retry) els.retry.hidden = opts.retry !== true;
+    els.loginError.hidden = true;
+    els.loginError.textContent = '';
+    showOnly('gate');
+  }
+
+  function syncHeader(){
+    if (me && me.role === 'admin'){
+      els.who.textContent = `${me.name} · ${me.email}`;
+      els.who.hidden = false;
+      els.logout.hidden = false;
+    } else if (me){
+      els.who.textContent = `${me.name} · ${me.email}`;
+      els.who.hidden = false;
+      els.logout.hidden = false;
+    } else {
+      els.who.hidden = true;
+      els.who.textContent = '';
+      els.logout.hidden = true;
+    }
+  }
+
+  async function checkSession(){
+    showOnly('loading');
+    const res = await api('/api/auth/me');
+    if (!res.ok){
+      me = null;
+      syncHeader();
+      if (res.status === 401){
+        showGate('Admin sign in', 'Sign in with an admin account to review payments and manage users.', { login: true });
+      } else {
+        showGate('Connection problem', res.data.error || 'Could not check your session. Try again in a moment.', { login: false, retry: true });
+      }
+      return;
+    }
+    me = res.data.user || null;
+    syncHeader();
+    if (!me){
+      showGate('Admin sign in', 'Sign in with an admin account to review payments and manage users.', { login: true });
+      return;
+    }
+    if (me.role !== 'admin'){
+      showGate('Admin access required', `Signed in as ${me.email}. This account is not an admin — sign out and use an admin account.`, { login: false });
+      return;
+    }
+    showOnly('app');
+    await loadOverview();
+  }
+
+  async function loadOverview(silent){
+    if (busy) return;
+    busy = true;
+    if (!silent && els.refresh) els.refresh.disabled = true;
+    const res = await api('/api/admin/overview');
+    busy = false;
+    if (els.refresh) els.refresh.disabled = false;
+    if (!res.ok){
+      if (res.status === 401 || res.status === 403){
+        me = null;
+        syncHeader();
+        showGate(res.status === 403 ? 'Admin access required' : 'Admin sign in', res.data.error || 'Your session ended. Sign in again.', { login: res.status === 401 });
+        return;
+      }
+      toast(res.data.error || 'Could not load the admin overview.', true);
+      if (!overview) showGate('Could not load admin data', res.data.error || 'The server did not return the overview. Refresh to try again.', { login: false, retry: true });
+      return;
+    }
+    overview = res.data;
+    render();
+    if (me && overview && Array.isArray(overview.users)){
+      const fresh = overview.users.find(u => u.id === me.id);
+      if (fresh){
+        me = { ...me, name: fresh.name, email: fresh.email, plan: fresh.plan, role: fresh.role };
+        syncHeader();
+      }
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+
+  function renderStats(){
+    const stats = (overview && overview.stats) || {};
+    els.statUsers.textContent = String(Number(stats.users) || 0);
+    els.statPro.textContent = String(Number(stats.pro) || 0);
+    els.statFree.textContent = String(Number(stats.free) || 0);
+    els.statRevenue.textContent = money(stats.revenueCents, 'EUR');
+    els.statAwaiting.textContent = String(Number(stats.awaitingPayments) || 0);
+    els.statAwaiting.parentElement.classList.toggle('adm-stat-warn', (Number(stats.awaitingPayments) || 0) > 0);
+  }
+
+  function matchesPayment(p){
+    if (!query) return true;
+    const hay = [p.reference, p.userName, p.userEmail, p.payerName, p.note, p.status].join(' ').toLowerCase();
+    return hay.includes(query);
+  }
+
+  function matchesUser(u){
+    if (!query) return true;
+    const hay = [u.name, u.email, u.plan, u.role].join(' ').toLowerCase();
+    return hay.includes(query);
+  }
+
+  function paymentRow(p){
+    const isPending = p.status === 'pending' || p.status === 'submitted';
+    const actions = isPending
+      ? `<div class="adm-actions">
+          <button type="button" class="btn btn-gold" data-act="approve" data-id="${p.id}" data-ref="${esc(p.reference)}">Approve → Pro</button>
+          <button type="button" class="btn btn-danger adm-reject" data-act="reject" data-id="${p.id}" data-ref="${esc(p.reference)}">Reject</button>
+        </div>`
+      : `<span class="adm-muted">No action needed</span>`;
+    const payer = [p.payerName ? `Payer: ${p.payerName}` : '', p.note ? `Note: ${p.note}` : ''].filter(Boolean).join(' · ');
+    const created = fmtDate(p.createdAt);
+    const paid = fmtDate(p.paidAt);
+    return `<tr>
+      <td><span class="adm-mono adm-strong">${esc(p.reference)}</span><span class="adm-note">#${p.id} · ${esc(p.provider || 'revolut')}</span></td>
+      <td><span class="adm-strong">${esc(p.userName || '—')}</span><span class="adm-note">${esc(p.userEmail || '')} · user #${p.userId}</span></td>
+      <td><span class="adm-strong">${esc(money(p.amountCents, p.currency))}</span></td>
+      <td>${statusBadge(p.status)}</td>
+      <td>${payer ? `<span class="adm-note" style="margin-top:0;color:var(--ink-2);">${esc(payer)}</span>` : '<span class="adm-muted">—</span>'}</td>
+      <td><span class="adm-dates">${created ? `Started ${esc(created)}` : '—'}${paid ? `<br>Paid ${esc(paid)}` : ''}</span></td>
+      <td class="adm-right">${actions}</td>
+    </tr>`;
+  }
+
+  function userRow(u){
+    const isSelf = me && u.id === me.id;
+    const isPro = u.plan === 'pro';
+    const isAdmin = u.role === 'admin';
+    const planBtn = `<button type="button" class="btn ${isPro ? 'btn-ghost' : 'btn-gold'}" data-act="plan" data-id="${u.id}" data-plan="${isPro ? 'free' : 'pro'}" data-email="${esc(u.email)}">${isPro ? 'Set Free' : 'Grant Pro'}</button>`;
+    const roleBtn = `<button type="button" class="btn btn-ghost" data-act="role" data-id="${u.id}" data-role="${isAdmin ? 'user' : 'admin'}" data-email="${esc(u.email)}"${isSelf ? ' disabled title="You can\'t change your own role"' : ''}>${isAdmin ? 'Revoke admin' : 'Make admin'}</button>`;
+    const delBtn = `<button type="button" class="btn btn-danger adm-reject" data-act="delete" data-id="${u.id}" data-email="${esc(u.email)}"${isSelf ? ' disabled title="You can\'t delete your own account"' : ''}>Delete</button>`;
+    return `<tr>
+      <td class="adm-muted">${u.id}</td>
+      <td><span class="adm-strong">${esc(u.name)}</span>${isSelf ? ' <span class="adm-badge">You</span>' : ''}</td>
+      <td><span class="adm-mono">${esc(u.email)}</span></td>
+      <td>${isPro ? '<span class="adm-badge adm-badge-pro">Pro</span>' : '<span class="adm-badge">Free</span>'}</td>
+      <td>${isAdmin ? '<span class="adm-badge adm-badge-admin">Admin</span>' : '<span class="adm-badge">User</span>'}</td>
+      <td><span class="adm-dates">${esc(fmtDate(u.createdAt) || '—')}</span></td>
+      <td class="adm-right"><div class="adm-actions">${planBtn}${roleBtn}${delBtn}</div></td>
+    </tr>`;
+  }
+
+  function render(){
+    if (!overview) return;
+    renderStats();
+
+    const payments = Array.isArray(overview.payments) ? overview.payments : [];
+    const users = Array.isArray(overview.users) ? overview.users : [];
+    const shownPayments = payments.filter(matchesPayment);
+    const shownUsers = users.filter(matchesUser);
+
+    els.paymentsBody.innerHTML = shownPayments.map(paymentRow).join('');
+    els.paymentsEmpty.hidden = shownPayments.length > 0;
+    els.paymentsEmpty.textContent = payments.length ? 'No payments match this filter.' : 'No payments yet.';
+
+    els.usersBody.innerHTML = shownUsers.map(userRow).join('');
+    els.usersEmpty.hidden = shownUsers.length > 0;
+    els.usersEmpty.textContent = users.length ? 'No accounts match this filter.' : 'No accounts yet.';
+
+    const now = new Date();
+    els.updated.textContent = `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${query ? ` · filter: “${query}”` : ''} · ${payments.length} payment${payments.length === 1 ? '' : 's'}, ${users.length} account${users.length === 1 ? '' : 's'}`;
+  }
+
+  /* ---------- Actions ---------- */
+
+  async function runAction(btn, request, okFallback){
+    if (busy) return;
+    busy = true;
+    const allButtons = [...els.app.querySelectorAll('button')];
+    if (btn) btn.disabled = true;
+    const res = await request();
+    busy = false;
+    if (allButtons.length) allButtons.forEach(b => { if (!b.dataset.keepDisabled) b.disabled = false; });
+    if (!res.ok){
+      if (res.status === 401 || res.status === 403){
+        me = null;
+        syncHeader();
+        showGate(res.status === 403 ? 'Admin access required' : 'Admin sign in', res.data.error || 'Your session ended. Sign in again.', { login: res.status === 401 });
+        return false;
+      }
+      toast(res.data.error || 'The action failed. Try again.', true);
+      await loadOverview(true);
+      return false;
+    }
+    toast(res.data.message || okFallback || 'Done.');
+    await loadOverview(true);
+    return true;
+  }
+
+  els.app.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.disabled || busy) return;
+    const act = btn.dataset.act;
+    const id = Number(btn.dataset.id);
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    if (act === 'approve'){
+      const ref = btn.dataset.ref || `#${id}`;
+      if (!confirm(`Approve payment ${ref}?\n\nThe account moves to Folio Pro immediately.`)) return;
+      await runAction(btn, () => api(`/api/admin/payments/${id}/approve`, { method: 'POST', body: {} }), 'Payment approved.');
+      return;
+    }
+    if (act === 'reject'){
+      const ref = btn.dataset.ref || `#${id}`;
+      if (!confirm(`Reject payment ${ref}?\n\nThe request is canceled. The user can start a new Revolut payment.`)) return;
+      await runAction(btn, () => api(`/api/admin/payments/${id}/reject`, { method: 'POST', body: {} }), 'Payment rejected.');
+      return;
+    }
+    if (act === 'plan'){
+      const plan = btn.dataset.plan === 'pro' ? 'pro' : 'free';
+      const email = btn.dataset.email || `user #${id}`;
+      if (plan === 'free' && !confirm(`Set ${email} to Free?\n\nPro templates, accents and clean PDF exports lock immediately on that account.`)) return;
+      await runAction(btn, () => api(`/api/admin/users/${id}/plan`, { method: 'POST', body: { plan } }), plan === 'pro' ? 'Pro granted.' : 'Set to Free.');
+      return;
+    }
+    if (act === 'role'){
+      const role = btn.dataset.role === 'admin' ? 'admin' : 'user';
+      const email = btn.dataset.email || `user #${id}`;
+      if (role === 'user' && !confirm(`Remove admin access from ${email}?`)) return;
+      await runAction(btn, () => api(`/api/admin/users/${id}/role`, { method: 'POST', body: { role } }), 'Role updated.');
+      return;
+    }
+    if (act === 'delete'){
+      const email = btn.dataset.email || `user #${id}`;
+      if (!confirm(`Delete the account ${email}?\n\nThis removes the user, their sessions and their payment history. This cannot be undone.`)) return;
+      await runAction(btn, () => api(`/api/admin/users/${id}/delete`, { method: 'POST', body: { confirm: true } }), 'Account deleted.');
+      return;
+    }
+  });
+
+  /* ---------- Login / logout ---------- */
+
+  function setLoginError(message){
+    els.loginError.textContent = message || '';
+    els.loginError.hidden = !message;
+  }
+
+  els.loginForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    setLoginError('');
+    const email = els.loginEmail.value.trim().toLowerCase();
+    const password = els.loginPassword.value;
+    if (!EMAIL_RE.test(email)){ setLoginError('Enter a valid email address.'); els.loginEmail.focus(); return; }
+    if (!password){ setLoginError('Enter your password.'); els.loginPassword.focus(); return; }
+    els.loginBtn.disabled = true;
+    els.loginBtn.textContent = 'Signing in…';
+    const res = await api('/api/auth/login', { method: 'POST', body: { email, password } });
+    els.loginBtn.disabled = false;
+    els.loginBtn.textContent = 'Sign in';
+    if (!res.ok || !res.data.user){
+      setLoginError(res.data.error || 'Could not sign in. Check your email and password.');
+      els.loginPassword.select();
+      return;
+    }
+    els.loginPassword.value = '';
+    await checkSession();
+  });
+
+  if (els.retry){
+    els.retry.addEventListener('click', () => { checkSession(); });
+  }
+
+  els.logout.addEventListener('click', async () => {
+    els.logout.disabled = true;
+    await api('/api/auth/logout', { method: 'POST', body: {} });
+    els.logout.disabled = false;
+    me = null;
+    overview = null;
+    query = '';
+    els.filter.value = '';
+    syncHeader();
+    showGate('Admin sign in', 'You are signed out. Sign in with an admin account to continue.', { login: true });
+    els.loginEmail.focus();
+  });
+
+  /* ---------- Filter / refresh / auto-refresh ---------- */
+
+  els.filter.addEventListener('input', () => {
+    query = els.filter.value.trim().toLowerCase();
+    render();
+  });
+
+  els.refresh.addEventListener('click', () => {
+    loadOverview(false);
+  });
+
+  function startAutoRefresh(){
+    clearInterval(autoTimer);
+    autoTimer = setInterval(() => {
+      if (!els.auto.checked || busy || !overview) return;
+      if (document.visibilityState !== 'visible') return;
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+      loadOverview(true);
+    }, AUTO_REFRESH_MS);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && overview && els.auto.checked && !busy) loadOverview(true);
+  });
+
+  /* ---------- Boot ---------- */
+
+  initTheme();
+  startAutoRefresh();
+  checkSession();
+})();

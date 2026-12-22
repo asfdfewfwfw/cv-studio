@@ -1,6 +1,7 @@
 /* ============================================================
    FOLIO — CV EDITOR
-   Everything runs locally in the browser. No server, no tracking.
+   CV data lives in this browser. Accounts, plan and the Pro bundle
+   are enforced by the Folio server.
    ============================================================ */
 (() => {
   'use strict';
@@ -31,32 +32,17 @@
   const TEMPLATES = TEMPLATE_META.map(t => t.id);
   const PRO_TEMPLATES = TEMPLATE_META.filter(t => t.tier === 'pro').map(t => t.id);
 
-  // Payment configuration. Pro is a one-time unlock verified with a real
-  // license key (Gumroad or Lemon Squeezy) or a Revolut bank transfer
-  // (buyer emails proof, receives a key). `codes` are emergency support
-  // overrides — never advertise them.
-  const PRO_CONFIG = {
-    storageKey: 'folio.pro.v1',
-    legacyKey: 'cvstudio.pro.v1',
-    price: '€9.99',
-    regular: '€29',
-    discount: '66%',
-    payment: {
-      bank: 'Revolut',
-      holder: 'Vince d',
-      iban: 'NL78REVO4930565251',
-      link: 'https://revolut.me/vinced08'
-    },
-    license: {
-      // 'gumroad' (product id + checkout URL) or 'lemonsqueezy' (checkout URL)
-      provider: 'gumroad',
-      productId: '',
-      checkoutUrl: '',
-      recheckHours: 24
-    },
-    transferEmail: 'support@folio.cv',
-    orderKey: 'folio.order.ref.v1',
-    codes: ['FOLIO-PRO-2026']
+  // Display fallbacks only. Payment details come from /api/billing and
+  // the actual Pro access is decided by the server account plan.
+  const DEFAULT_ACCENT = '#b08d4c';
+  const PRO_PRICE = '€9.99';
+  const PRO_REGULAR = '€29';
+  const PRO_DISCOUNT = '66%';
+  const REVOLUT_FALLBACK = {
+    bank: 'Revolut',
+    holder: 'Vince d',
+    iban: 'NL78REVO4930565251',
+    link: 'https://revolut.me/vinced08'
   };
 
   const DEMO = {
@@ -126,51 +112,6 @@
 
   function isProTemplate(id){
     return PRO_TEMPLATES.includes(id);
-  }
-  function normalizeCode(value){
-    return String(value || '').trim().toUpperCase().replace(/\s+/g, '');
-  }
-  function isValidCode(code){
-    const wanted = normalizeCode(code);
-    return !!wanted && PRO_CONFIG.codes.some(c => normalizeCode(c) === wanted);
-  }
-  function readLicense(raw){
-    if (!raw || typeof raw !== 'object') return null;
-    const key = str(raw.key, 120).trim();
-    if (!key) return null;
-    return {
-      key,
-      provider: str(raw.provider, 20) || 'gumroad',
-      productId: str(raw.productId, 80),
-      email: str(raw.email, 160),
-      verifiedAt: str(raw.verifiedAt, 40),
-      purchaseAt: str(raw.purchaseAt, 40)
-    };
-  }
-
-  function loadProState(){
-    const read = key => {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const saved = JSON.parse(raw);
-        if (!saved || typeof saved !== 'object' || saved.pro !== true) return null;
-        return { pro: true, code: str(saved.code, 60), license: readLicense(saved.license), since: str(saved.since, 40) };
-      } catch (err){
-        return null;
-      }
-    };
-    const current = read(PRO_CONFIG.storageKey);
-    if (current) return current;
-    // Older builds wrote Pro under cvstudio.pro.v1 — carry it over once.
-    const legacy = PRO_CONFIG.legacyKey ? read(PRO_CONFIG.legacyKey) : null;
-    if (legacy){
-      try {
-        localStorage.setItem(PRO_CONFIG.storageKey, JSON.stringify(legacy));
-        localStorage.removeItem(PRO_CONFIG.legacyKey);
-      } catch (err){ /* storage blocked — Pro still applies in memory */ }
-    }
-    return legacy;
   }
 
   function blankExperience(){
@@ -272,7 +213,6 @@
       const saved = JSON.parse(stored);
       if (!saved || typeof saved !== 'object' || !saved.person || typeof saved.person !== 'object') return clone(DEMO);
       const loaded = normalizeState(saved, { demo: saved.demo === true });
-      if (!(pro && pro.pro) && isProTemplate(loaded.template)) loaded.template = 'premium';
       return loaded;
     } catch (err){
       return clone(DEMO);
@@ -321,25 +261,22 @@
   const printModal = $('#printModal');
   const payModal = $('#payModal');
 
-  let pro = loadProState();
-  // A logged-in account marked Pro restores the local unlock on this device.
-  (function adoptAccountPro(){
-    const user = window.FolioAuth && typeof window.FolioAuth.currentUser === 'function' ? window.FolioAuth.currentUser() : null;
-    if (!pro && user && user.pro === true){
-      pro = { pro: true, code: 'ACCOUNT', since: new Date().toISOString() };
-      storePro(pro);
-    }
-  })();
+  let authUser = null;
+  let proBundle = null;
+  let proBundlePromise = null;
+  let authGeneration = 0;
+  let resumePaywall = false;
   let state = loadState();
   let saveTimer = null;
   let fitFrame = null;
   let lastFocus = null;
   let lastPayFocus = null;
   let pendingTemplate = null;
+  let successTemplate = null;
   let payView = 'offer';
-  let payShowCode = false;
+  let payState = { billing: null, checkout: null, currentPayment: null, completed: false, error: '' };
 
-  const isPro = () => !!(pro && pro.pro);
+  const isPro = () => !!(authUser && authUser.plan === 'pro');
   const isLocked = id => isProTemplate(id) && !isPro();
 
   /* ============================================================
@@ -423,18 +360,19 @@
         }).join('')}
       </div>
       <p class="design-note">${proActive
-        ? 'Pro active — all 10 templates are unlocked.'
-        : '3 templates free. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 with Pro</button>'}</p>
+        ? 'Pro active — all 10 templates and every accent are unlocked.'
+        : '3 templates and the gold accent are free. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 templates and every accent with Pro</button>'}</p>
 
       <div class="accent-row">
         <span class="lbl">Accent</span>
         ${ACCENTS.map(c => {
           const on = state.accent.toLowerCase() === c;
-          return `<button type="button" class="swatch${on ? ' active' : ''}" data-accent="${c}" style="background:${c}" aria-label="Accent colour ${c}" aria-pressed="${on}"></button>`;
+          const locked = !proActive && c.toLowerCase() !== DEFAULT_ACCENT;
+          return `<button type="button" class="swatch${on ? ' active' : ''}${locked ? ' locked' : ''}" data-accent="${c}"${locked ? ' data-accent-locked="1" aria-disabled="true"' : ''} style="background:${c}" aria-label="Accent colour ${c}${locked ? ' — Pro' : ''}" aria-pressed="${on}"></button>`;
         }).join('')}
-        <label class="accent-custom" title="Custom colour">
-          <input type="color" id="accentCustom" value="${state.accent}" aria-label="Custom accent colour">
-        </label>
+        ${proActive
+          ? `<label class="accent-custom" title="Custom colour"><input type="color" id="accentCustom" value="${state.accent}" aria-label="Custom accent colour"></label>`
+          : `<button type="button" class="swatch accent-custom-lock" data-action="open-pro" title="Custom accent — Pro" aria-label="Custom accent colour — Pro">${ICONS.lock}</button>`}
       </div>
       <p class="design-more"><a href="templates.html" target="_blank" rel="noopener">Compare all 10 templates with previews</a></p>
     </section>`;
@@ -623,8 +561,8 @@
           <span class="foot-sep" aria-hidden="true">·</span>
           <button type="button" class="foot-danger" data-action="reset-all">Clear all</button>
         </div>
-        <p>Your data stays local in this browser and is never sent anywhere.<br>
-        <a href="pricing.html">Folio Pro — one-time unlock, no subscription</a></p>
+        <p>Your CV stays in this browser. Only your account email and plan are stored on the Folio server.<br>
+        <a href="pricing.html">Folio Pro — €9.99 one-time, tied to your account</a></p>
       </div>
     `;
 
@@ -812,230 +750,6 @@
     </div>`;
   }
 
-  function modernTemplate(){
-    const p = state.person;
-    const contacts = contactItems(p);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-modern">
-      <aside class="cvm-side">
-        ${state.photo ? `<div class="cvm-photo"><img src="${state.photo}" alt=""></div>` : `<div class="cvm-mono">${esc(initials(p.name))}</div>`}
-        ${contacts.length ? `<div class="cvm-block"><h2>Contact</h2><ul class="cvm-contact">${contacts.map(c => `<li>${c.icon}<span>${esc(c.text)}</span></li>`).join('')}</ul></div>` : ''}
-        ${state.skills.length ? `<div class="cvm-block"><h2>Skills</h2><div class="cvm-chips">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></div>` : ''}
-        ${langs.length ? `<div class="cvm-block"><h2>Languages</h2><ul class="cvm-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><span class="cvp-dots">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= Number(l.level) ? 'on' : ''}"></i>`).join('')}</span></li>`).join('')}</ul></div>` : ''}
-        ${state.tools.length ? `<div class="cvm-block"><h2>Tools</h2><p class="cvm-text">${state.tools.map(esc).join(' · ')}</p></div>` : ''}
-        ${has(state.extras) ? `<div class="cvm-block"><h2>Extras</h2><div class="cvm-text">${lines(state.extras).map(l => `<p>${esc(l)}</p>`).join('')}</div></div>` : ''}
-      </aside>
-      <main class="cvm-main">
-        <p class="cvm-eyebrow">Curriculum Vitae</p>
-        <h1 class="cvm-name">${esc(p.name) || 'Your name'}</h1>
-        ${has(p.role) ? `<p class="cvm-role">${esc(p.role)}</p>` : ''}
-        <div class="cvm-rule"></div>
-        ${has(p.summary) ? `<section class="cvm-sec"><h2>Profile</h2><p class="cvm-profile">${esc(p.summary)}</p></section>` : ''}
-        ${jobs.length ? `<section class="cvm-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cvm')}</section>` : ''}
-        ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cvm-sec"><h2>Education</h2>${educationHTML(state.education, 'cvm')}</section>` : ''}
-        ${state.certs.some(c => has(c.name)) ? `<section class="cvm-sec"><h2>Certifications</h2><div class="cvm-certs">${certsHTML('cvm')}</div></section>` : ''}
-      </main>
-    </div>`;
-  }
-
-  function boldTemplate(){
-    const p = state.person;
-    const contact = [p.location, p.phone, p.email, p.linkedin, p.website].filter(has);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-bold">
-      <header class="cvb-head">
-        <div class="cvb-headrow">
-          <div>
-            <p class="cvb-eyebrow">Curriculum Vitae</p>
-            <h1 class="cvb-name">${esc(p.name) || 'Your name'}</h1>
-            ${has(p.role) ? `<p class="cvb-role">${esc(p.role)}</p>` : ''}
-          </div>
-          ${state.photo ? `<div class="cvb-photo"><img src="${state.photo}" alt=""></div>` : ''}
-        </div>
-        ${contact.length ? `<p class="cvb-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</p>` : ''}
-      </header>
-      <div class="cvb-body">
-        ${has(p.summary) ? `<section class="cvb-sec"><h2>Profile</h2><p class="cvb-profile">${esc(p.summary)}</p></section>` : ''}
-        ${jobs.length ? `<section class="cvb-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cvb')}</section>` : ''}
-        ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cvb-sec"><h2>Education</h2>${educationHTML(state.education, 'cvb')}</section>` : ''}
-        <div class="cvb-grid">
-          ${state.skills.length ? `<section class="cvb-sec"><h2>Skills</h2><div class="cvb-chips">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></section>` : ''}
-          <div>
-            ${langs.length ? `<section class="cvb-sec"><h2>Languages</h2><ul class="cvb-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><b>${esc(LEVELS[l.level] || '')}</b></li>`).join('')}</ul></section>` : ''}
-            ${state.tools.length ? `<section class="cvb-sec"><h2>Tools</h2><p class="cvb-text">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          </div>
-        </div>
-        ${state.certs.some(c => has(c.name)) ? `<section class="cvb-sec"><h2>Certifications</h2><div class="cvb-certs">${certsHTML('cvb')}</div></section>` : ''}
-        ${has(state.extras) ? `<section class="cvb-sec"><h2>Extras</h2><div class="cvb-certs">${lines(state.extras).map(l => `<div><span class="cvb-cert-name">${esc(l)}</span></div>`).join('')}</div></section>` : ''}
-      </div>
-    </div>`;
-  }
-
-  function minimalTemplate(){
-    const p = state.person;
-    const contact = [p.location, p.phone, p.email, p.linkedin, p.website].filter(has);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-minimal">
-      <header class="cvm2-head">
-        <h1 class="cvm2-name">${esc(p.name) || 'Your name'}</h1>
-        ${has(p.role) ? `<p class="cvm2-role">${esc(p.role)}</p>` : ''}
-        ${contact.length ? `<p class="cvm2-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</p>` : ''}
-      </header>
-      <div class="cvm2-body">
-        ${has(p.summary) ? `<section class="cvm2-sec"><h2>Profile</h2><p class="cvm2-profile">${esc(p.summary)}</p></section>` : ''}
-        ${jobs.length ? `<section class="cvm2-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cvm2')}</section>` : ''}
-        ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cvm2-sec"><h2>Education</h2>${educationHTML(state.education, 'cvm2')}</section>` : ''}
-        <div class="cvm2-cols">
-          ${state.skills.length ? `<section class="cvm2-sec"><h2>Skills</h2><p class="cvm2-text">${state.skills.map(esc).join(' · ')}</p></section>` : ''}
-          <div>
-            ${langs.length ? `<section class="cvm2-sec"><h2>Languages</h2><p class="cvm2-text">${langs.map(l => `${esc(l.name)} (${esc(LEVELS[l.level] || '')})`).join(' · ')}</p></section>` : ''}
-            ${state.tools.length ? `<section class="cvm2-sec"><h2>Tools</h2><p class="cvm2-text">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          </div>
-        </div>
-        ${state.certs.some(c => has(c.name)) ? `<section class="cvm2-sec"><h2>Certifications</h2><div class="cvm2-certs">${certsHTML('cvm2')}</div></section>` : ''}
-        ${has(state.extras) ? `<section class="cvm2-sec"><h2>Extras</h2><div class="cvm2-text">${lines(state.extras).map(l => `<p>${esc(l)}</p>`).join('')}</div></section>` : ''}
-      </div>
-    </div>`;
-  }
-
-  function elegantTemplate(){
-    const p = state.person;
-    const contact = [p.location, p.phone, p.email, p.linkedin, p.website].filter(has);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-elegant">
-      <header class="cve2-head">
-        <div class="cve2-orn" aria-hidden="true"><i></i></div>
-        <h1 class="cve2-name">${esc(p.name) || 'Your name'}</h1>
-        ${has(p.role) ? `<p class="cve2-role">${esc(p.role)}</p>` : ''}
-        ${contact.length ? `<p class="cve2-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</p>` : ''}
-        <div class="cve2-orn" aria-hidden="true"><i></i></div>
-      </header>
-      <div class="cve2-body">
-        ${has(p.summary) ? `<section class="cve2-sec"><h2>Profile</h2><p class="cve2-profile">${esc(p.summary)}</p></section>` : ''}
-        ${jobs.length ? `<section class="cve2-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cve2')}</section>` : ''}
-        ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cve2-sec"><h2>Education</h2>${educationHTML(state.education, 'cve2')}</section>` : ''}
-        <div class="cve2-bottom">
-          <div>
-            ${state.skills.length ? `<section class="cve2-sec"><h2>Skills</h2><div class="cve2-tags">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></section>` : ''}
-            ${state.tools.length ? `<section class="cve2-sec"><h2>Tools</h2><p class="cve2-note">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          </div>
-          <div>
-            ${langs.length ? `<section class="cve2-sec"><h2>Languages</h2><ul class="cve2-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><b>${esc(LEVELS[l.level] || '')}</b></li>`).join('')}</ul></section>` : ''}
-            ${state.certs.some(c => has(c.name)) ? `<section class="cve2-sec"><h2>Certifications</h2><div class="cve2-certs">${certsHTML('cve2')}</div></section>` : ''}
-          </div>
-        </div>
-        ${has(state.extras) ? `<section class="cve2-sec"><h2>Extras</h2><div class="cve2-certs">${lines(state.extras).map(l => `<div><span class="cve2-cert-name">${esc(l)}</span></div>`).join('')}</div></section>` : ''}
-      </div>
-    </div>`;
-  }
-
-  function techTemplate(){
-    const p = state.person;
-    const contacts = [['loc', p.location], ['tel', p.phone], ['mail', p.email], ['in', p.linkedin], ['web', p.website]].filter(([, v]) => has(v));
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-tech">
-      <header class="cvt-head">
-        <div class="cvt-bar" aria-hidden="true"><i></i><i></i><i></i><span>~/cv/${esc(slugify(p.name))}.md</span></div>
-        <div class="cvt-headrow">
-          <div>
-            <p class="cvt-prompt">$ whoami</p>
-            <h1 class="cvt-name">${esc(p.name) || 'Your name'}</h1>
-            ${has(p.role) ? `<p class="cvt-role">// ${esc(p.role)}</p>` : ''}
-          </div>
-          ${state.photo ? `<div class="cvt-photo"><img src="${state.photo}" alt=""></div>` : `<div class="cvt-mono">${esc(initials(p.name))}</div>`}
-        </div>
-        ${contacts.length ? `<div class="cvt-contact">${contacts.map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join('')}</div>` : ''}
-      </header>
-      <div class="cvt-body">
-        <main class="cvt-main">
-          ${has(p.summary) ? `<section class="cvt-sec"><h2><i>01.</i> Profile</h2><p class="cvt-profile">${esc(p.summary)}</p></section>` : ''}
-          ${jobs.length ? `<section class="cvt-sec"><h2><i>02.</i> Experience</h2>${jobsHTML(state.experience, 'cvt')}</section>` : ''}
-          ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cvt-sec"><h2><i>03.</i> Education</h2>${educationHTML(state.education, 'cvt')}</section>` : ''}
-        </main>
-        <aside class="cvt-aside">
-          ${state.skills.length ? `<section class="cvt-side-sec"><h2>// Skills</h2><div class="cvt-tags">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></section>` : ''}
-          ${state.tools.length ? `<section class="cvt-side-sec"><h2>// Tools</h2><p class="cvt-side-text">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          ${langs.length ? `<section class="cvt-side-sec"><h2>// Languages</h2><ul class="cvt-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><b>${esc(LEVELS[l.level] || '')}</b></li>`).join('')}</ul></section>` : ''}
-          ${state.certs.some(c => has(c.name)) ? `<section class="cvt-side-sec"><h2>// Certifications</h2><div class="cvt-certs">${certsHTML('cvt')}</div></section>` : ''}
-          ${has(state.extras) ? `<section class="cvt-side-sec"><h2>// Extras</h2><div class="cvt-side-text">${lines(state.extras).map(l => `<p>${esc(l)}</p>`).join('')}</div></section>` : ''}
-        </aside>
-      </div>
-    </div>`;
-  }
-
-  function executiveTemplate(){
-    const p = state.person;
-    const contact = [p.location, p.phone, p.email, p.linkedin, p.website].filter(has);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-executive">
-      <header class="cve3-head">
-        <div class="cve3-band">
-          <div>
-            <p class="cve3-kicker">Curriculum Vitae</p>
-            <h1 class="cve3-name">${esc(p.name) || 'Your name'}</h1>
-            ${has(p.role) ? `<p class="cve3-role">${esc(p.role)}</p>` : ''}
-          </div>
-          ${state.photo ? `<div class="cve3-photo"><img src="${state.photo}" alt=""></div>` : `<div class="cve3-mono">${esc(initials(p.name))}</div>`}
-        </div>
-        ${contact.length ? `<div class="cve3-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
-      </header>
-      <div class="cve3-body">
-        <main>
-          ${has(p.summary) ? `<section class="cve3-sec"><h2>Profile</h2><p class="cve3-profile">${esc(p.summary)}</p></section>` : ''}
-          ${jobs.length ? `<section class="cve3-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cve3')}</section>` : ''}
-          ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cve3-sec"><h2>Education</h2>${educationHTML(state.education, 'cve3')}</section>` : ''}
-        </main>
-        <aside class="cve3-rail">
-          ${state.skills.length ? `<section class="cve3-box"><h2>Core skills</h2><div class="cve3-tags">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></section>` : ''}
-          ${langs.length ? `<section class="cve3-box"><h2>Languages</h2><ul class="cve3-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><b>${esc(LEVELS[l.level] || '')}</b></li>`).join('')}</ul></section>` : ''}
-          ${state.certs.some(c => has(c.name)) ? `<section class="cve3-box"><h2>Certifications</h2><div class="cve3-certs">${certsHTML('cve3')}</div></section>` : ''}
-          ${state.tools.length ? `<section class="cve3-box"><h2>Tools</h2><p class="cve3-note">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          ${has(state.extras) ? `<section class="cve3-box"><h2>Extras</h2><div class="cve3-note">${lines(state.extras).map(l => `<p>${esc(l)}</p>`).join('')}</div></section>` : ''}
-        </aside>
-      </div>
-    </div>`;
-  }
-
-  function creativeTemplate(){
-    const p = state.person;
-    const contact = [p.location, p.phone, p.email, p.linkedin, p.website].filter(has);
-    const langs = state.languages.filter(l => has(l.name));
-    const jobs = state.experience.filter(j => has(j.role) || has(j.company));
-    return `<div class="cv-creative">
-      <header class="cvc-hero">
-        <div class="cvc-hero-row">
-          <div>
-            <p class="cvc-hi">Hi, I'm</p>
-            <h1 class="cvc-name">${esc(p.name) || 'Your name'}</h1>
-            ${has(p.role) ? `<p class="cvc-role">${esc(p.role)}</p>` : ''}
-          </div>
-          ${state.photo ? `<div class="cvc-photo"><img src="${state.photo}" alt=""></div>` : `<div class="cvc-mono">${esc(initials(p.name))}</div>`}
-        </div>
-        ${contact.length ? `<div class="cvc-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
-      </header>
-      <div class="cvc-body">
-        <main class="cvc-main">
-          ${has(p.summary) ? `<section class="cvc-sec"><h2>About me</h2><p class="cvc-lead">${esc(p.summary)}</p></section>` : ''}
-          ${jobs.length ? `<section class="cvc-sec"><h2>Experience</h2>${jobsHTML(state.experience, 'cvc')}</section>` : ''}
-          ${state.education.some(e => has(e.degree) || has(e.school)) ? `<section class="cvc-sec"><h2>Education</h2>${educationHTML(state.education, 'cvc')}</section>` : ''}
-        </main>
-        <aside class="cvc-aside">
-          ${state.skills.length ? `<section class="cvc-card"><h2>Skills</h2><div class="cvc-tags">${state.skills.map(s => `<span>${esc(s)}</span>`).join('')}</div></section>` : ''}
-          ${langs.length ? `<section class="cvc-card"><h2>Languages</h2><ul class="cvc-langs">${langs.map(l => `<li><span>${esc(l.name)}</span><b>${esc(LEVELS[l.level] || '')}</b></li>`).join('')}</ul></section>` : ''}
-          ${state.tools.length ? `<section class="cvc-card"><h2>Tools</h2><p class="cvc-note">${state.tools.map(esc).join(' · ')}</p></section>` : ''}
-          ${state.certs.some(c => has(c.name)) ? `<section class="cvc-card"><h2>Certifications</h2><div class="cvc-certs">${certsHTML('cvc')}</div></section>` : ''}
-          ${has(state.extras) ? `<section class="cvc-card"><h2>Extras</h2><div class="cvc-note">${lines(state.extras).map(l => `<p>${esc(l)}</p>`).join('')}</div></section>` : ''}
-        </aside>
-      </div>
-    </div>`;
-  }
-
   /* ============================================================
      7. SCHALEN, PAGINA-INFO & PREVIEW
      ============================================================ */
@@ -1066,26 +780,27 @@
     return pages;
   }
 
+  const FREE_TEMPLATES = { premium: premiumTemplate, editorial: editorialTemplate, ats: atsTemplate };
+
+  function proCtx(){
+    return { state, esc, has, lines, period, initials, LEVELS, contactItems, jobsHTML, educationHTML, certsHTML, slugify };
+  }
+
   function renderPreview(){
-    const templates = {
-      premium: premiumTemplate,
-      editorial: editorialTemplate,
-      ats: atsTemplate,
-      modern: modernTemplate,
-      bold: boldTemplate,
-      minimal: minimalTemplate,
-      elegant: elegantTemplate,
-      tech: techTemplate,
-      executive: executiveTemplate,
-      creative: creativeTemplate
-    };
-    const tplId = templates[state.template] && !isLocked(state.template) ? state.template : 'premium';
-    const build = templates[tplId];
+    const tplId = TEMPLATES.includes(state.template) && !isLocked(state.template) ? state.template : 'premium';
+    let html = null;
+    if (proBundle && typeof proBundle[tplId] === 'function'){
+      try { html = proBundle[tplId](proCtx()); } catch (err){ html = null; }
+    }
+    if (typeof html !== 'string' && typeof FREE_TEMPLATES[tplId] === 'function'){
+      html = FREE_TEMPLATES[tplId]();
+    }
+    if (typeof html !== 'string') html = premiumTemplate();
     paper.style.setProperty('--accent', state.accent);
     paper.style.setProperty('--accent-soft', hexToRgba(state.accent, .12));
     paper.style.setProperty('--accent-line', hexToRgba(state.accent, .35));
     paper.style.setProperty('--accent-ink', shade(state.accent, -.18));
-    paper.innerHTML = build();
+    paper.innerHTML = html;
     fit();
     updatePageInfo();
   }
@@ -1406,6 +1121,7 @@
       }
       if (!confirm('Load this backup? Your current details will be overwritten.')) return;
       state = normalizeState(source, { demo: false });
+      enforcePlan();
       renderEditor({ keepOpen: false });
       renderPreview();
       saveNow();
@@ -1437,6 +1153,7 @@
       updateField(el);
     }
     if (e.target.id === 'accentCustom'){
+      if (!isPro()){ openPaywall('offer'); return; }
       state.accent = e.target.value.toLowerCase();
       syncDesignUI();
       scheduleSave();
@@ -1473,6 +1190,10 @@
 
     const sw = e.target.closest('[data-accent]');
     if (sw){
+      if (sw.dataset.accentLocked === '1' && !isPro()){
+        openPaywall('offer');
+        return;
+      }
       state.accent = sw.dataset.accent;
       syncDesignUI();
       scheduleSave();
@@ -1536,63 +1257,17 @@
     }
   }
 
-  function storePro(record){
-    try {
-      if (record) localStorage.setItem(PRO_CONFIG.storageKey, JSON.stringify(record));
-      else localStorage.removeItem(PRO_CONFIG.storageKey);
-    } catch (err){ /* storage blocked — Pro applies for this session only */ }
-  }
-
-  function mirrorProToAccount(on){
-    const auth = window.FolioAuth;
-    if (auth && typeof auth.setPro === 'function' && typeof auth.currentUser === 'function' && auth.currentUser()){
-      auth.setPro(!!on);
+  function enforcePlan(){
+    let changed = false;
+    if (!isPro()){
+      if (isProTemplate(state.template)){ state.template = 'premium'; changed = true; }
+      if (String(state.accent || '').toLowerCase() !== DEFAULT_ACCENT){ state.accent = DEFAULT_ACCENT; changed = true; }
     }
+    return changed;
   }
-
-  let orderRefCache = '';
 
   function formatIban(iban){
     return String(iban || '').replace(/(.{4})/g, '$1 ').trim();
-  }
-
-  function paymentDetails(){
-    const pay = PRO_CONFIG.payment || {};
-    const iban = String(pay.iban || '').replace(/\s+/g, '').toUpperCase();
-    const rawLink = String(pay.link || '').trim();
-    return {
-      bank: pay.bank || 'Revolut',
-      holder: String(pay.holder || '').trim(),
-      iban,
-      ibanPretty: formatIban(iban),
-      link: /^https:\/\//i.test(rawLink) ? rawLink : ''
-    };
-  }
-
-  function clearOrderRef(){
-    orderRefCache = '';
-    try { localStorage.removeItem(PRO_CONFIG.orderKey); } catch (err){ /* storage blocked */ }
-  }
-
-  function orderReference(){
-    const key = PRO_CONFIG.orderKey;
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved && /^FOLIO-[A-Z0-9]{6}$/.test(saved)){
-        orderRefCache = saved;
-        return saved;
-      }
-    } catch (err){ /* storage blocked — use the in-memory ref */ }
-    if (/^FOLIO-[A-Z0-9]{6}$/.test(orderRefCache)) return orderRefCache;
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const bytes = new Uint8Array(6);
-    if (window.crypto && typeof window.crypto.getRandomValues === 'function') window.crypto.getRandomValues(bytes);
-    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-    let tail = '';
-    for (let i = 0; i < bytes.length; i++) tail += alphabet[bytes[i] % alphabet.length];
-    orderRefCache = 'FOLIO-' + tail;
-    try { localStorage.setItem(key, orderRefCache); } catch (err){ /* storage blocked — ref lives in memory */ }
-    return orderRefCache;
   }
 
   async function copyText(value, okMessage){
@@ -1620,292 +1295,338 @@
     toast(copied ? okMessage : 'Copy failed — select the text and copy it manually.');
   }
 
-  function licenseConfig(){
-    const raw = PRO_CONFIG.license || {};
-    const provider = raw.provider === 'lemonsqueezy' ? 'lemonsqueezy' : 'gumroad';
-    const checkout = String(raw.checkoutUrl || '').trim();
-    return {
-      provider,
-      productId: String(raw.productId || '').trim(),
-      checkoutUrl: /^https:\/\//i.test(checkout) ? checkout : '',
-      recheckHours: Number(raw.recheckHours) > 0 ? Number(raw.recheckHours) : 24
+  async function appApi(path, options = {}){
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const opts = {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal
     };
-  }
-
-  async function fetchWithTimeout(url, options, ms){
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms || 12000);
+    if (options.body !== undefined){
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(options.body);
+    }
     try {
-      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal, cache: 'no-store' }));
+      const res = await fetch(path, opts);
+      let data = null;
+      try { data = await res.json(); } catch (err){ data = null; }
+      if (!data || typeof data !== 'object') data = { error: 'Unexpected server response. Try again.' };
+      return { ok: res.ok, status: res.status, data };
+    } catch (err){
+      return { ok: false, status: 0, data: { error: 'Could not reach the Folio server. Check your connection and try again.' } };
     } finally {
       clearTimeout(timer);
     }
   }
 
-  // Verifies a license key against the configured store API (Gumroad or
-  // Lemon Squeezy). `fatal` means the server explicitly rejected the key
-  // (unknown, refunded, disabled) — safe to revoke. A network failure is
-  // never fatal: a paying buyer must not lose Pro because wifi dropped.
-  async function verifyLicenseKey(key){
-    const clean = String(key || '').trim();
-    if (!clean) return { ok: false, fatal: false, error: 'Enter your license key.' };
-    const cfg = licenseConfig();
-    if (cfg.provider === 'gumroad' && !cfg.productId){
-      return { ok: false, fatal: false, error: 'License verification is not configured yet. Use your Pro code.' };
-    }
-    let res;
-    try {
-      if (cfg.provider === 'gumroad'){
-        res = await fetchWithTimeout('https://api.gumroad.com/v2/licenses/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-          body: new URLSearchParams({ product_id: cfg.productId, license_key: clean, increment_uses_count: 'false' })
-        });
-      } else {
-        res = await fetchWithTimeout('https://api.lemonsqueezy.com/v1/licenses/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-          body: new URLSearchParams({ license_key: clean })
-        });
-      }
-    } catch (err){
-      return { ok: false, fatal: false, error: 'Could not reach the license server. Check your connection and try again.' };
-    }
-    let data = null;
-    try { data = await res.json(); } catch (err){ data = null; }
-    if (cfg.provider === 'gumroad'){
-      if (!res.ok || !data || data.success !== true){
-        return { ok: false, fatal: true, error: 'That license key is not valid. Check the key from your receipt and try again.' };
-      }
-      const p = data.purchase || {};
-      if (p.refunded === true || p.chargebacked === true || p.disputed === true){
-        return { ok: false, fatal: true, error: 'This license was refunded or charged back, so Pro is not available.' };
-      }
-      const returnedProduct = String(data.product_id || p.product_id || '');
-      if (cfg.productId && returnedProduct && returnedProduct !== cfg.productId){
-        return { ok: false, fatal: true, error: 'That license key belongs to a different product.' };
-      }
-      return { ok: true, license: {
-        key: clean,
-        provider: 'gumroad',
-        productId: cfg.productId,
-        email: str(p.email, 160),
-        purchaseAt: str(p.created_at, 40),
-        verifiedAt: new Date().toISOString()
-      } };
-    }
-    if (!data || data.valid !== true){
-      return { ok: false, fatal: true, error: 'That license key is not valid. Check the key from your receipt and try again.' };
-    }
-    const lic = data.license_key || {};
-    if (lic.status && lic.status !== 'active'){
-      return { ok: false, fatal: true, error: 'This license key is not active' + (lic.status === 'expired' ? ' — it has expired.' : lic.status === 'disabled' ? ' — it was disabled.' : '.') };
-    }
-    const meta = data.meta || {};
-    return { ok: true, license: {
-      key: clean,
-      provider: 'lemonsqueezy',
-      productId: cfg.productId || str(meta.product_id, 80),
-      email: str(meta.customer_email, 160),
-      purchaseAt: str(lic.created_at, 40),
-      verifiedAt: new Date().toISOString()
-    } };
+  function revolutDetails(){
+    const checkout = payState.checkout || {};
+    const billing = (payState.billing && payState.billing.revolut) || {};
+    const rawLink = String(checkout.url || checkout.link || billing.link || REVOLUT_FALLBACK.link || '').trim();
+    const iban = String(checkout.iban || billing.iban || REVOLUT_FALLBACK.iban || '').replace(/\s+/g, '').toUpperCase();
+    return {
+      bank: checkout.bank || billing.bank || REVOLUT_FALLBACK.bank,
+      holder: checkout.holder || billing.holder || REVOLUT_FALLBACK.holder,
+      iban,
+      ibanPretty: formatIban(iban),
+      link: /^https:\/\//i.test(rawLink) ? rawLink : '',
+      amountLabel: checkout.amountLabel || billing.label || PRO_PRICE,
+      reference: String(checkout.reference || (payState.currentPayment && payState.currentPayment.reference) || '').trim()
+    };
   }
 
-  function licenseStale(lic){
-    if (!lic || !lic.key) return true;
-    const t = Date.parse(lic.verifiedAt || '');
-    if (!Number.isFinite(t)) return true;
-    return Date.now() - t > licenseConfig().recheckHours * 3600 * 1000;
-  }
-
-  // Periodically re-checks the stored key so refunded/chargebacked purchases
-  // lose Pro. Keeps Pro on network errors; revokes only on explicit rejection.
-  async function revalidateLicense(){
-    if (!isPro() || !pro || !pro.license || !navigator.onLine) return;
-    if (!licenseStale(pro.license)) return;
-    const result = await verifyLicenseKey(pro.license.key);
-    if (result.ok){
-      pro = { pro: true, code: pro.code || 'LICENSE', license: result.license, since: pro.since || new Date().toISOString() };
-      storePro(pro);
-    } else if (result.fatal){
-      deactivatePro();
-      toast('This license key is no longer valid. Pro was turned off.');
+  async function loadBilling(force){
+    if (!authUser) return null;
+    if (payState.billing && !force) return payState.billing;
+    const res = await appApi('/api/billing');
+    if (res.ok && res.data){
+      payState.billing = res.data;
+      return res.data;
     }
+    return payState.billing;
   }
 
-  function activatePro(code, license){
-    pro = { pro: true, code: normalizeCode(code).slice(0, 60), license: readLicense(license), since: new Date().toISOString() };
-    storePro(pro);
-    clearOrderRef();
-    mirrorProToAccount(true);
+  function paymentByStatus(status){
+    const list = payState.billing && Array.isArray(payState.billing.payments) ? payState.billing.payments : [];
+    return list.find(p => p && p.status === status) || null;
+  }
+
+  function shortDate(iso){
+    const d = new Date(iso || '');
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function ensureProBundle(){
+    if (proBundle) return Promise.resolve(proBundle);
+    if (proBundlePromise) return proBundlePromise;
+    if (window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object'){
+      proBundle = window.FolioProBundle.templates;
+      return Promise.resolve(proBundle);
+    }
+    const userId = authUser && authUser.id;
+    const stillValid = () => !!(isPro() && authUser && authUser.id === userId);
+    let promise = null;
+    promise = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = '/api/pro/bundle.js';
+      script.async = true;
+      script.onload = () => {
+        if (script.isConnected) script.remove();
+        const bundle = window.FolioProBundle;
+        const templates = bundle && bundle.templates && typeof bundle.templates === 'object' ? bundle.templates : null;
+        if (!stillValid() || !templates){
+          try { delete window.FolioProBundle; } catch (err){ window.FolioProBundle = undefined; }
+          resolve(null);
+          return;
+        }
+        resolve(templates);
+      };
+      script.onerror = () => {
+        if (script.isConnected) script.remove();
+        try { delete window.FolioProBundle; } catch (err){ window.FolioProBundle = undefined; }
+        resolve(null);
+      };
+      document.head.appendChild(script);
+    }).then(templates => {
+      if (!stillValid()){
+        if (proBundlePromise === promise) proBundlePromise = null;
+        return null;
+      }
+      proBundle = templates || null;
+      if (proBundlePromise === promise) proBundlePromise = null;
+      return proBundle;
+    });
+    proBundlePromise = promise;
+    return promise;
+  }
+
+  async function applyAuthUser(user){
+    const generation = ++authGeneration;
+    const next = user && typeof user === 'object' && user.id != null ? user : null;
+    const wasPro = isPro();
+    authUser = next;
+    const nowPro = isPro();
+    let changed = false;
+
+    if (nowPro){
+      const templates = await ensureProBundle();
+      if (generation !== authGeneration) return;
+      if (!templates) toast('Pro templates could not be loaded. Refresh the page and try again.');
+    } else {
+      proBundle = null;
+      proBundlePromise = null;
+      successTemplate = null;
+      try { delete window.FolioProBundle; } catch (err){ window.FolioProBundle = undefined; }
+    }
+
+    if (!nowPro) changed = enforcePlan();
+    if (nowPro && pendingTemplate && TEMPLATES.includes(pendingTemplate) && !isLocked(pendingTemplate)){
+      state.template = pendingTemplate;
+      successTemplate = pendingTemplate;
+      pendingTemplate = null;
+      changed = true;
+    }
+
     syncProUI();
-    renderEditor();
-    renderPreview();
+    if (wasPro !== nowPro || changed){
+      renderEditor();
+      renderPreview();
+      if (changed) saveNow();
+    } else {
+      syncDesignUI();
+      renderPreview();
+    }
+
+    if (resumePaywall && next){
+      resumePaywall = false;
+      if (payModal.classList.contains('open')) renderPaywall();
+      else openPaywall(nowPro ? 'manage' : 'offer');
+    }
+    if (payModal.classList.contains('open')){
+      if (!next){
+        payView = 'offer';
+        payState.checkout = null;
+        payState.currentPayment = null;
+      } else if (isPro() && ['offer', 'checkout', 'submitted'].includes(payView)){
+        payView = 'success';
+      } else if (payView === 'manage' && !isPro()){
+        payView = 'offer';
+      }
+      renderPaywall();
+    }
   }
 
-  function deactivatePro(){
-    pro = null;
-    pendingTemplate = null;
-    storePro(null);
-    mirrorProToAccount(false);
-    if (isProTemplate(state.template)) state.template = 'premium';
-    syncProUI();
-    renderEditor(); renderPreview(); saveNow();
+  async function refreshCurrentUser(){
+    const auth = window.FolioAuth;
+    if (!auth || typeof auth.refresh !== 'function') return null;
+    let user = null;
+    try { user = await auth.refresh(); } catch (err){ user = null; }
+    if (!user && typeof auth.currentUser === 'function') user = auth.currentUser();
+    await applyAuthUser(user);
+    return user;
+  }
+
+  function goLogin(mode){
+    if (!window.FolioAuth || typeof window.FolioAuth.open !== 'function') return;
+    resumePaywall = true;
+    const keep = pendingTemplate;
+    closePaywall();
+    pendingTemplate = keep;
+    window.FolioAuth.open(mode || 'login');
   }
 
   function paywallOfferHTML(){
-    const pay = paymentDetails();
-    const cfg = licenseConfig();
-    const transferReady = !!(pay.link || pay.iban);
-    const buyButton = cfg.checkoutUrl
-      ? `<a class="btn btn-gold btn-block" href="${esc(cfg.checkoutUrl)}" target="_blank" rel="noopener" data-autofocus>Buy Folio Pro — ${esc(PRO_CONFIG.price)}</a>
-         <p class="pay-link-hint">Secure checkout opens in a new tab. Your license key arrives by email right after payment.</p>`
-      : '';
-    const transferButton = transferReady && !cfg.checkoutUrl
-      ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut checkout</button>`
-      : transferReady
-        ? `<button type="button" class="btn btn-ink btn-block" data-pay="checkout">Pay by Revolut transfer instead</button>`
-        : '';
-    const note = cfg.checkoutUrl
-      ? `<b>License key required.</b> Pay ${esc(PRO_CONFIG.price)} once on the checkout page — card, Apple Pay, iDEAL or Revolut. Your key is verified online before Pro unlocks.`
-      : transferReady
-        ? `<b>Revolut bank transfer.</b> Transfer ${esc(PRO_CONFIG.price)} with your reference, email proof of payment, and we send your license key to activate here.`
-        : '<b>Checkout is being finalised.</b> Use a Pro code if you already have one.';
+    const signedIn = !!authUser;
+    const primary = signedIn
+      ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut payment — ${esc(PRO_PRICE)}</button>`
+      : `<button type="button" class="btn btn-gold btn-block" data-pay="login" data-autofocus>Log in or create a free account to upgrade</button>`;
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
         <h2 id="payTitle">Unlock all 10 templates</h2>
-        <p>One payment, yours for good on this device.</p>
+        <p>One payment, tied to your Folio account — sign in anywhere and Pro follows you.</p>
       </div>
       <ul class="pay-list">
         <li>${ICONS.check}<span><b>All 10 templates</b> — Modern, Bold, Minimal, Elegant, Tech, Executive and Creative included.</span></li>
         <li>${ICONS.check}<span><b>Watermark-free PDFs</b> — a clean export, ready to send.</span></li>
         <li>${ICONS.check}<span><b>Every accent colour</b> — tune each template to your style.</span></li>
-        <li>${ICONS.check}<span><b>${esc(PRO_CONFIG.price)} once</b> — no subscription, no account needed.</span></li>
+        <li>${ICONS.check}<span><b>${esc(PRO_PRICE)} once</b> — no subscription, no renewals.</span></li>
       </ul>
       <div class="pay-price-row">
-        <span class="pay-price">${esc(PRO_CONFIG.price)}</span>
-        <s class="pay-price-was">${esc(PRO_CONFIG.regular)}</s>
-        <span class="pay-save">${esc(PRO_CONFIG.discount)} off</span>
+        <span class="pay-price">${esc(PRO_PRICE)}</span>
+        <s class="pay-price-was">${esc(PRO_REGULAR)}</s>
+        <span class="pay-save">${esc(PRO_DISCOUNT)} off</span>
         <span class="pay-price-note">one-time · no subscription</span>
       </div>
-      ${buyButton}
-      ${buyButton && transferReady ? '<div class="pay-or"><span>or</span></div>' : ''}
-      ${transferButton}
-      <div class="pay-alt"><button type="button" class="link-btn" data-pay-toggle-code>I have a license key</button></div>
-      <form class="pay-code" id="payCodeForm"${payShowCode ? '' : ' hidden'}>
-        <label for="payCodeInput">License key or Pro code</label>
-        <div class="pay-code-row">
-          <input id="payCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="120" placeholder="Paste your license key">
-          <button type="submit" class="btn btn-ink btn-sm">Activate</button>
-        </div>
-        <p class="pay-error" id="payError" role="alert" hidden></p>
-      </form>
-      <p class="pay-note">${note}</p>`;
+      ${primary}
+      <p class="pay-note">${signedIn
+        ? '<b>One-time payment.</b> Pay €9.99 through Revolut, then click “I have paid — submit for approval”. An admin verifies the transfer and activates Pro on your account — usually within one business day.'
+        : '<b>Account required.</b> Pro is tied to your Folio account so it follows you across devices. Create a free account first; no card needed for Free.'}</p>
+      ${payState.error ? `<p class="pay-error" id="payError" role="alert">${esc(payState.error)}</p>` : ''}`;
   }
 
   function paywallCheckoutHTML(){
-    const pay = paymentDetails();
-    if (!pay.iban && !pay.link){
+    const pay = revolutDetails();
+    const ref = pay.reference;
+    if (!ref){
       return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
         <button type="button" class="pay-back" data-pay="offer">← Back</button>
         <div class="pay-head">
-          <span class="pay-kicker">${ICONS.crown} Revolut checkout</span>
-          <h2 id="payTitle">Checkout unavailable</h2>
-          <p>Payment details are not configured yet. Use a Pro code if you have one, or try again shortly.</p>
-        </div>`;
+          <span class="pay-kicker">${ICONS.crown} Revolut payment</span>
+          <h2 id="payTitle">Payment request expired</h2>
+          <p>Start a fresh Revolut payment request from the offer.</p>
+        </div>
+        <button type="button" class="btn btn-gold btn-block" data-pay="offer" data-autofocus>Back to the offer</button>`;
     }
-    const ref = orderReference();
-    const email = PRO_CONFIG.transferEmail || 'support@folio.cv';
-    const subject = encodeURIComponent(`Folio Pro payment — ${ref}`);
-    const body = encodeURIComponent(`Hi, I sent ${PRO_CONFIG.price} to ${pay.ibanPretty} with reference ${ref}. Please send my license key.`);
     const linkButton = pay.link
-      ? `<a class="btn btn-gold btn-block" href="${esc(pay.link)}" target="_blank" rel="noopener" data-autofocus>Open Revolut payment page — ${esc(PRO_CONFIG.price)}</a>`
+      ? `<a class="btn btn-gold btn-block" href="${esc(pay.link)}" target="_blank" rel="noopener" data-autofocus>Open Revolut payment page — ${esc(pay.amountLabel)}</a>`
       : '';
     const transferBlock = pay.iban ? `
       <div class="pay-transfer" aria-label="Revolut transfer details">
         <div class="pay-transfer-row"><span>Bank</span><b>${esc(pay.bank)}</b></div>
         ${pay.holder ? `<div class="pay-transfer-row"><span>Name</span><b>${esc(pay.holder)}</b></div>` : ''}
         <div class="pay-transfer-row"><span>IBAN</span><b class="pay-mono" id="payIban">${esc(pay.ibanPretty)}</b><button type="button" class="pay-copy" data-copy="iban" aria-label="Copy IBAN">Copy</button></div>
-        <div class="pay-transfer-row"><span>Amount</span><b>${esc(PRO_CONFIG.price)}</b></div>
+        <div class="pay-transfer-row"><span>Amount</span><b>${esc(pay.amountLabel)}</b></div>
         <div class="pay-transfer-row"><span>Reference</span><b class="pay-mono" id="payRef">${esc(ref)}</b><button type="button" class="pay-copy" data-copy="ref" aria-label="Copy payment reference">Copy</button></div>
-      </div>
-      <ol class="pay-steps">
-        <li>Open your bank app or Revolut.</li>
-        <li>Transfer <b>${esc(PRO_CONFIG.price)}</b> to the IBAN above.</li>
-        <li>Add reference <b>${esc(ref)}</b> so the payment is matched.</li>
-        <li>Email your receipt to <a href="mailto:${esc(email)}?subject=${subject}&amp;body=${body}">${esc(email)}</a> with that reference — you get a license key back.</li>
-      </ol>` : '';
-    const heading = pay.link ? `Pay ${esc(PRO_CONFIG.price)} with Revolut` : `Pay ${esc(PRO_CONFIG.price)} by bank transfer`;
-    const intro = pay.link && pay.iban
-      ? 'Pay on the Revolut payment page or transfer to the IBAN below. Then email your receipt to receive a license key.'
-      : pay.link
-        ? 'Complete the payment on Revolut, then email your receipt to receive a license key.'
-        : 'Transfer the one-time payment to our Revolut account, then email your receipt to receive a license key.';
+      </div>` : '';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <button type="button" class="pay-back" data-pay="offer">← Back</button>
       <div class="pay-head">
-        <span class="pay-kicker">${ICONS.crown} Revolut checkout</span>
-        <h2 id="payTitle">${heading}</h2>
-        <p>${intro}</p>
+        <span class="pay-kicker">${ICONS.crown} Revolut payment</span>
+        <h2 id="payTitle">Pay ${esc(pay.amountLabel)} with Revolut</h2>
+        <p>Pay on the Revolut page or transfer to the IBAN. Use the reference so the admin can match your payment.</p>
       </div>
       <div class="pay-order">
-        <div><b>Folio Pro</b><span>One-time unlock, license key by email</span></div>
-        <b>${esc(PRO_CONFIG.price)}</b>
+        <div><b>Folio Pro</b><span>One-time account unlock · manual approval</span></div>
+        <b>${esc(pay.amountLabel)}</b>
       </div>
       ${linkButton}
-      ${pay.link ? `<p class="pay-link-hint">Enter <b>${esc(PRO_CONFIG.price)}</b> on the Revolut page, then email your receipt to receive your key.</p>` : ''}
+      ${pay.link ? `<p class="pay-link-hint">Enter <b>${esc(pay.amountLabel)}</b> on the Revolut page and keep the reference <b>${esc(ref)}</b>.</p>` : ''}
       ${linkButton && transferBlock ? '<div class="pay-or"><span>or transfer by bank</span></div>' : ''}
       ${transferBlock}
-      <button type="button" class="btn btn-ink btn-block" data-pay="activate">I have my license key →</button>
-      <p class="pay-note"><b>Why a license key?</b> Pro unlocks only after a key is checked against the store — refunds and chargebacks get turned off automatically. The site never asks for card details and never uploads your CV.</p>`;
+      <form class="pay-code" id="payConfirmForm">
+        <label for="payPayerName">Name on the Revolut payment <span style="text-transform:none;letter-spacing:0;font-weight:400;">(optional)</span></label>
+        <div class="pay-code-row"><input id="payPayerName" type="text" autocomplete="name" maxlength="80" placeholder="Name shown on the transfer" style="text-transform:none;letter-spacing:0;"></div>
+        <label for="payNote" style="margin-top:10px;">Note for the admin <span style="text-transform:none;letter-spacing:0;font-weight:400;">(optional)</span></label>
+        <div class="pay-code-row"><input id="payNote" type="text" maxlength="300" placeholder="Anything that helps match your payment" style="text-transform:none;letter-spacing:0;"></div>
+        <p class="pay-error" id="payError" role="alert"${payState.error ? '' : ' hidden'}>${esc(payState.error || '')}</p>
+        <button type="submit" class="btn btn-ink btn-block" style="margin-top:10px;">I have paid — submit for approval</button>
+      </form>
+      <div class="pay-alt"><button type="button" class="link-btn" data-pay="cancel">Cancel this payment request</button></div>
+      <p class="pay-note"><b>Manual approval.</b> Pro activates on <b>${authUser ? esc(authUser.email) : 'your account'}</b> after an admin verifies the Revolut payment. Keep the reference <b>${esc(ref)}</b>.</p>`;
+  }
+
+  function paywallSubmittedHTML(){
+    const pay = revolutDetails();
+    const ref = pay.reference || '—';
+    const payment = payState.currentPayment || {};
+    return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
+      <div class="pay-head">
+        <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
+        <h2 id="payTitle">Payment submitted</h2>
+        <p>Your Revolut payment is waiting for admin approval. Pro switches on for your account as soon as it is verified.</p>
+      </div>
+      <div class="pay-order">
+        <div><b>Folio Pro</b><span>${esc(payment.status === 'submitted' ? 'Awaiting approval' : (payment.status || 'Submitted'))}</span></div>
+        <b>${esc(pay.amountLabel)}</b>
+      </div>
+      <div class="pay-transfer" aria-label="Payment status">
+        <div class="pay-transfer-row"><span>Account</span><b>${authUser ? esc(authUser.email) : '—'}</b></div>
+        <div class="pay-transfer-row"><span>Reference</span><b class="pay-mono">${esc(ref)}</b><button type="button" class="pay-copy" data-copy="ref" aria-label="Copy payment reference">Copy</button></div>
+        <div class="pay-transfer-row"><span>Status</span><b>Awaiting approval</b></div>
+        <div class="pay-transfer-row"><span>Amount</span><b>${esc(pay.amountLabel)}</b></div>
+      </div>
+      <p class="pay-note"><b>What happens next?</b> An admin checks the Revolut transfer against reference <b>${esc(ref)}</b>. When it matches, Pro unlocks on your account. This is usually within one business day.</p>
+      <button type="button" class="btn btn-gold btn-block" data-pay="refresh" data-autofocus>Refresh status</button>
+      <div class="pay-alt"><button type="button" class="link-btn" data-pay="done">Close</button></div>`;
   }
 
   function paywallSuccessHTML(){
-    const tplName = pendingTemplate ? (TEMPLATE_META.find(t => t.id === pendingTemplate) || {}).name : '';
-    const lic = pro && pro.license;
+    const tplId = pendingTemplate || successTemplate;
+    const tplName = tplId ? (TEMPLATE_META.find(t => t.id === tplId) || {}).name : '';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-success">
         <span class="pay-success-icon">${ICONS.check}</span>
         <h2 id="payTitle">Pro is active</h2>
-        <p>All 10 templates and watermark-free PDFs are unlocked on this device.${tplName ? ` The <b>${esc(tplName)}</b> template is ready for you.` : ''}</p>
-        ${lic && lic.email ? `<p class="pay-success-lic">License verified for <b>${esc(lic.email)}</b>.</p>` : ''}
+        <p>All 10 templates, every accent and watermark-free PDFs are unlocked${authUser ? ` on <b>${esc(authUser.email)}</b>` : ''}.${tplName ? ` The <b>${esc(tplName)}</b> template is ready for you.` : ''}</p>
         <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>${tplName ? 'Open this template' : 'Start building'}</button>
       </div>`;
   }
 
   function paywallManageHTML(){
-    const since = pro && pro.since ? new Date(pro.since) : null;
-    const when = since && !isNaN(since) ? ` since ${since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
-    const lic = pro && pro.license;
-    const masked = lic && lic.key
-      ? (lic.key.length > 12 ? `${lic.key.slice(0, 4)}…${lic.key.slice(-4)}` : lic.key)
-      : '';
-    const licBlock = lic && lic.key ? `
-      <div class="pay-transfer" aria-label="License details">
-        <div class="pay-transfer-row"><span>License</span><b class="pay-mono">${esc(masked)}</b></div>
-        ${lic.email ? `<div class="pay-transfer-row"><span>Email</span><b>${esc(lic.email)}</b></div>` : ''}
-      </div>` : '';
+    const payments = payState.billing && Array.isArray(payState.billing.payments) ? payState.billing.payments : [];
+    const paid = payments.find(p => p && p.status === 'paid') || null;
+    const approved = paid ? shortDate(paid.paidAt) : '';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
         <h2 id="payTitle">Pro is active</h2>
-        <p>Unlocked on this device${esc(when)}. All 10 templates and watermark-free PDFs are ready for you.</p>
+        <p>All 10 templates, every accent and watermark-free PDFs are unlocked on your account.</p>
       </div>
       <ul class="pay-list">
         <li>${ICONS.check}<span><b>10 of 10 templates</b> available in the editor.</span></li>
         <li>${ICONS.check}<span><b>Watermark-free PDFs</b> on every template.</span></li>
-        <li>${ICONS.check}<span><b>${lic && lic.key ? 'License verified online' : 'Pro code applied'} — stored in this browser.</span></li>
+        <li>${ICONS.check}<span><b>Lifetime access</b> — one-time payment, no renewals.</span></li>
       </ul>
-      ${licBlock}
-      <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>Start building</button>
-      <div class="pay-alt"><button type="button" class="link-btn pay-danger" data-pay="deactivate">Turn off Pro on this device</button></div>`;
+      <div class="pay-transfer" aria-label="Pro details">
+        <div class="pay-transfer-row"><span>Plan</span><b>Folio Pro · lifetime</b></div>
+        ${authUser ? `<div class="pay-transfer-row"><span>Account</span><b>${esc(authUser.email)}</b></div>` : ''}
+        ${paid ? `<div class="pay-transfer-row"><span>Approved</span><b>${esc(approved || 'Yes')}</b></div>` : '<div class="pay-transfer-row"><span>Access</span><b>Granted by admin</b></div>'}
+        ${paid && paid.reference ? `<div class="pay-transfer-row"><span>Reference</span><b class="pay-mono">${esc(paid.reference)}</b></div>` : ''}
+      </div>
+      <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>Start building</button>`;
   }
 
   function renderPaywall(){
     if (payView === 'manage' && !isPro()) payView = 'offer';
+    if (payView === 'success' && !isPro()) payView = 'offer';
+    if (payView === 'checkout' && !payState.checkout) payView = 'offer';
+    if (payView === 'submitted' && !payState.checkout && !payState.currentPayment) payView = 'offer';
     const html = payView === 'checkout' ? paywallCheckoutHTML()
+      : payView === 'submitted' ? paywallSubmittedHTML()
       : payView === 'success' ? paywallSuccessHTML()
       : payView === 'manage' ? paywallManageHTML()
       : paywallOfferHTML();
@@ -1921,56 +1642,209 @@
   }
 
   function openPaywall(view){
+    payState.error = '';
     payView = view || (isPro() ? 'manage' : 'offer');
+    if (!authUser && payView !== 'offer') payView = 'offer';
     renderPaywall();
     lastPayFocus = document.activeElement;
     payModal.inert = false;
     payModal.classList.add('open');
     payModal.setAttribute('aria-hidden', 'false');
     focusPaywall();
+    if (isPro() && payView === 'manage'){
+      loadBilling(true).then(() => {
+        if (payModal.classList.contains('open') && payView === 'manage') renderPaywall();
+      });
+    } else if (authUser && !payState.billing){
+      loadBilling(false).then(() => {
+        if (payModal.classList.contains('open') && payView === 'submitted') renderPaywall();
+      });
+    }
   }
 
   function closePaywall(){
     payModal.classList.remove('open');
     payModal.setAttribute('aria-hidden', 'true');
     payModal.inert = true;
-    payShowCode = false;
+    payState.error = '';
     if (pendingTemplate && isPro() && !isLocked(pendingTemplate)){
       state.template = pendingTemplate;
       pendingTemplate = null;
       markOwn(); syncDesignUI(); renderEditor(); renderPreview(); saveNow();
     }
     pendingTemplate = null;
+    successTemplate = null;
     if (lastPayFocus && typeof lastPayFocus.focus === 'function' && lastPayFocus.isConnected) lastPayFocus.focus();
     lastPayFocus = null;
   }
 
   function showPayError(msg){
     const err = $('#payError');
-    if (!err) return;
-    err.textContent = msg;
-    err.hidden = false;
+    if (err){
+      err.textContent = msg;
+      err.hidden = false;
+      return;
+    }
+    if (msg) toast(msg);
+  }
+
+  async function beginCheckout(){
+    if (!authUser){ goLogin('login'); return; }
+    if (isPro()){ payView = 'manage'; renderPaywall(); focusPaywall(); return; }
+    payState.error = '';
+    const btn = payModal.querySelector('[data-pay="checkout"]');
+    if (btn){ btn.disabled = true; btn.textContent = 'Opening Revolut…'; }
+    const res = await appApi('/api/billing/revolut/start', { method: 'POST', body: {} });
+    if (!res.ok){
+      if (res.status === 401){ applyAuthUser(null); goLogin('login'); return; }
+      if (res.data.code === 'awaiting_approval'){
+        payState.checkout = { reference: res.data.reference };
+        payState.currentPayment = { reference: res.data.reference, status: 'submitted' };
+        payView = 'submitted';
+        renderPaywall();
+        focusPaywall();
+        return;
+      }
+      if (res.data.code === 'already_pro'){
+        await refreshCurrentUser();
+        payView = 'manage';
+        renderPaywall();
+        focusPaywall();
+        return;
+      }
+      payState.error = res.data.error || 'Could not start the Revolut payment. Try again.';
+      payView = 'offer';
+      renderPaywall();
+      showPayError(payState.error);
+      return;
+    }
+    payState.checkout = res.data;
+    payState.currentPayment = res.data.payment || { reference: res.data.reference, status: 'pending' };
+    payState.error = '';
+    payView = 'checkout';
+    renderPaywall();
+    focusPaywall();
+  }
+
+  async function confirmPayment(form){
+    if (!authUser){ goLogin('login'); return; }
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn && btn.disabled) return;
+    const ref = (payState.checkout && payState.checkout.reference) || '';
+    if (!ref){ showPayError('Start a new Revolut payment first.'); return; }
+    const payerName = ($('#payPayerName') && $('#payPayerName').value.trim()) || '';
+    const note = ($('#payNote') && $('#payNote').value.trim()) || '';
+    if (btn){ btn.disabled = true; btn.textContent = 'Submitting…'; }
+    const res = await appApi('/api/billing/revolut/confirm', { method: 'POST', body: { reference: ref, payerName, note } });
+    if (!res.ok){
+      if (res.status === 401){ applyAuthUser(null); goLogin('login'); return; }
+      if (res.data.code === 'awaiting_approval'){
+        payState.currentPayment = { reference: ref, status: 'submitted' };
+        payView = 'submitted';
+        renderPaywall();
+        focusPaywall();
+        return;
+      }
+      if (res.data.code === 'already_pro'){
+        await refreshCurrentUser();
+        payState.completed = true;
+        payView = 'success';
+        renderPaywall();
+        focusPaywall();
+        return;
+      }
+      showPayError(res.data.error || 'Could not submit the payment. Try again.');
+      if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'I have paid — submit for approval'; }
+      return;
+    }
+    if (res.data.user && res.data.user.plan === 'pro'){
+      await refreshCurrentUser();
+      payState.completed = true;
+      payView = 'success';
+      renderPaywall();
+      focusPaywall();
+      toast('Pro is active — your account is unlocked.');
+      return;
+    }
+    payState.currentPayment = res.data.payment || { reference: ref, status: 'submitted' };
+    payView = 'submitted';
+    renderPaywall();
+    focusPaywall();
+    toast('Payment submitted — waiting for approval.');
+  }
+
+  async function refreshPaymentStatus(){
+    const btn = payModal.querySelector('[data-pay="refresh"]');
+    if (btn){ btn.disabled = true; btn.textContent = 'Checking…'; }
+    await loadBilling(true);
+    let user = authUser;
+    const auth = window.FolioAuth;
+    if (auth && typeof auth.refresh === 'function'){
+      try { user = await auth.refresh(); } catch (err){ user = authUser; }
+    }
+    await applyAuthUser(user || (auth && typeof auth.currentUser === 'function' ? auth.currentUser() : authUser));
+    if (isPro()){
+      payState.completed = true;
+      payView = 'success';
+      renderPaywall();
+      focusPaywall();
+      return;
+    }
+    const submitted = paymentByStatus('submitted');
+    if (submitted){
+      payState.error = '';
+      payState.currentPayment = submitted;
+      payState.checkout = { reference: submitted.reference };
+      payView = 'submitted';
+      renderPaywall();
+      focusPaywall();
+      toast('Still waiting for approval.');
+      return;
+    }
+    const canceled = paymentByStatus('canceled');
+    const paid = paymentByStatus('paid');
+    payState.checkout = null;
+    payState.currentPayment = null;
+    payView = 'offer';
+    if (canceled){
+      payState.error = 'That payment was cancelled or rejected. Start a new Revolut payment when you are ready.';
+    } else if (paid){
+      payState.error = 'Pro is not active on this account. If you already paid, an admin can restore Pro — or start a new payment request.';
+    } else {
+      payState.error = 'No payment request is waiting for approval. Start a new Revolut payment when you are ready.';
+    }
+    renderPaywall();
+    focusPaywall();
+  }
+
+  async function cancelPayment(){
+    const ref = (payState.checkout && payState.checkout.reference) || '';
+    if (!ref){ payView = 'offer'; renderPaywall(); return; }
+    const btn = payModal.querySelector('[data-pay="cancel"]');
+    if (btn){ btn.disabled = true; btn.textContent = 'Cancelling…'; }
+    const res = await appApi('/api/billing/revolut/cancel', { method: 'POST', body: { reference: ref } });
+    if (!res.ok){
+      if (res.status === 401){ applyAuthUser(null); goLogin('login'); return; }
+      showPayError(res.data.error || 'Could not cancel this payment.');
+      if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'Cancel this payment request'; }
+      return;
+    }
+    payState.checkout = null;
+    payState.currentPayment = null;
+    payState.error = 'Payment request cancelled. You can start a new one.';
+    payView = 'offer';
+    renderPaywall();
+    focusPaywall();
   }
 
   payModal.addEventListener('click', e => {
     if (e.target.closest('[data-close-pay]')){ closePaywall(); return; }
 
-    const toggle = e.target.closest('[data-pay-toggle-code]');
-    if (toggle){
-      payShowCode = !payShowCode;
-      const form = $('#payCodeForm');
-      if (form){
-        form.hidden = !payShowCode;
-        if (payShowCode) $('#payCodeInput').focus();
-      }
-      return;
-    }
-
     const copy = e.target.closest('[data-copy]');
     if (copy){
-      const pay = paymentDetails();
-      if (copy.dataset.copy === 'iban') copyText(pay.iban, 'IBAN copied.');
-      else if (copy.dataset.copy === 'ref') copyText(orderReference(), 'Payment reference copied.');
+      const pay = revolutDetails();
+      if (copy.dataset.copy === 'iban' && pay.iban) copyText(pay.iban, 'IBAN copied.');
+      else if (copy.dataset.copy === 'ref' && pay.reference) copyText(pay.reference, 'Payment reference copied.');
       return;
     }
 
@@ -1978,63 +1852,18 @@
     if (!act) return;
     const step = act.dataset.pay;
 
-    if (step === 'checkout'){
-      payShowCode = false;
-      payView = 'checkout'; renderPaywall(); focusPaywall(); return;
-    }
-    if (step === 'offer'){ payView = 'offer'; renderPaywall(); focusPaywall(); return; }
-    if (step === 'activate'){
-      payView = 'offer'; payShowCode = true; renderPaywall();
-      const input = $('#payCodeInput');
-      if (input) input.focus();
-      return;
-    }
+    if (step === 'login'){ goLogin('login'); return; }
+    if (step === 'checkout'){ beginCheckout(); return; }
+    if (step === 'offer'){ payState.error = ''; payView = 'offer'; renderPaywall(); focusPaywall(); return; }
+    if (step === 'refresh'){ refreshPaymentStatus(); return; }
+    if (step === 'cancel'){ cancelPayment(); return; }
     if (step === 'done'){ closePaywall(); return; }
-    if (step === 'deactivate'){
-      closePaywall();
-      deactivatePro();
-      toast('Pro turned off on this device.');
-    }
   });
 
-  payModal.addEventListener('submit', async e => {
-    if (e.target.id !== 'payCodeForm') return;
+  payModal.addEventListener('submit', e => {
+    if (e.target.id !== 'payConfirmForm') return;
     e.preventDefault();
-    const form = e.target;
-    const input = $('#payCodeInput');
-    const btn = form.querySelector('button[type="submit"]');
-    const raw = input ? input.value.trim() : '';
-    if (!raw){
-      showPayError('Enter your license key or Pro code.');
-      return;
-    }
-    const code = normalizeCode(raw);
-    if (isValidCode(code)){
-      activatePro(code);
-      payShowCode = false;
-      payView = 'success'; renderPaywall();
-      focusPaywall();
-      return;
-    }
-    if (btn && btn.disabled) return;
-    if (btn){ btn.disabled = true; btn.textContent = 'Checking…'; }
-    let result;
-    try {
-      result = await verifyLicenseKey(raw);
-    } catch (err){
-      result = { ok: false, error: 'Could not verify that license key. Try again.' };
-    }
-    if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = 'Activate'; }
-    if (result.ok){
-      activatePro('LICENSE', result.license);
-      payShowCode = false;
-      payView = 'success'; renderPaywall();
-      focusPaywall();
-    } else {
-      showPayError(result.error || 'That license key is not valid. Check it and try again.');
-      const again = $('#payCodeInput');
-      if (again){ again.focus(); again.select(); }
-    }
+    confirmPayment(e.target);
   });
 
   $('#upgradeBtn').addEventListener('click', () => {
@@ -2046,7 +1875,6 @@
      ============================================================ */
   function openPrintModal(){
     renderPreview();
-    if (isPro() && pro && pro.license && licenseStale(pro.license)) revalidateLicense();
     const pages = pageCount();
     const status = $('#printStatus');
     status.textContent = pages > 1
@@ -2170,47 +1998,27 @@
     const params = new URLSearchParams(location.search);
     let changed = false;
     let openUpgrade = false;
-    let pendingLicense = '';
-    const codeParam = params.get('code');
+    let paidMarker = false;
     const tplParam = params.get('template');
     const upgradeParam = params.get('upgrade') === '1' || params.get('pro') === '1';
     const paidParam = params.get('paid') === '1';
-    const licenseParam = params.get('license');
 
-    if (codeParam){
-      const code = normalizeCode(codeParam);
-      if (isValidCode(code) && !isPro()){
-        pro = { pro: true, code, license: null, since: new Date().toISOString() };
-        storePro(pro);
-        clearOrderRef();
-        mirrorProToAccount(true);
-      }
-    }
-    // ?paid=1 is a return marker: it opens the license-key form, it does not unlock.
-    if (paidParam && !isPro()){ payShowCode = true; openUpgrade = true; }
-    if (licenseParam) pendingLicense = String(licenseParam).trim().slice(0, 120);
     if (tplParam && TEMPLATES.includes(tplParam)){
-      if (isLocked(tplParam)) pendingTemplate = tplParam;
+      if (isProTemplate(tplParam)) pendingTemplate = tplParam;
       else { state.template = tplParam; changed = true; }
     }
     if (upgradeParam) openUpgrade = true;
+    if (paidParam){ paidMarker = true; openUpgrade = true; }
 
-    if (codeParam || tplParam || params.has('upgrade') || params.has('pro') || paidParam || licenseParam){
+    if (params.has('template') || params.has('upgrade') || params.has('pro') || params.has('paid')){
       history.replaceState(null, '', location.pathname + location.hash);
     }
-    return { changed, openUpgrade, pendingLicense };
+    return { changed, openUpgrade, paidMarker };
   }
 
-  // Logging into an account that already has Pro restores the unlock on this device.
   window.addEventListener('folio:authchange', e => {
-    const user = e.detail && e.detail.user;
-    if (user && user.pro === true && !isPro()){
-      pro = { pro: true, code: 'ACCOUNT', since: new Date().toISOString() };
-      storePro(pro);
-      syncProUI();
-      renderEditor();
-      renderPreview();
-    }
+    const user = e.detail && e.detail.user ? e.detail.user : null;
+    applyAuthUser(user).catch(() => {});
   });
 
   const boot = handleQuery();
@@ -2218,24 +2026,30 @@
   renderEditor({ keepOpen: false });
   renderPreview();
   if (boot.changed) saveState();
-  if (boot.pendingLicense && !isPro()){
-    payShowCode = true;
-    openPaywall('offer');
-    verifyLicenseKey(boot.pendingLicense).then(result => {
-      if (result.ok){
-        activatePro('LICENSE', result.license);
-        payShowCode = false;
-        payView = 'success'; renderPaywall(); focusPaywall();
-      } else {
-        const input = $('#payCodeInput');
-        if (input) input.value = boot.pendingLicense;
-        showPayError(result.error || 'That license key is not valid. Check it and try again.');
+
+  async function startSession(){
+    const auth = window.FolioAuth;
+    if (auth && auth.ready){
+      try { await auth.ready; } catch (err){ /* auth refresh failed — stay on Free */ }
+    }
+    const current = auth && typeof auth.currentUser === 'function' ? auth.currentUser() : null;
+    await applyAuthUser(current);
+    if (boot.paidMarker && current){
+      await loadBilling(true);
+      const submitted = paymentByStatus('submitted');
+      if (submitted){
+        payState.currentPayment = submitted;
+        payState.checkout = { reference: submitted.reference };
+        payView = 'submitted';
+      } else if (isPro()){
+        payView = 'manage';
       }
-    });
-  } else if (boot.openUpgrade || pendingTemplate || boot.pendingLicense){
-    openPaywall(isPro() ? 'manage' : 'offer');
+    }
+    if (boot.openUpgrade || pendingTemplate){
+      openPaywall(payView === 'submitted' ? 'submitted' : (isPro() ? 'manage' : 'offer'));
+    }
   }
-  if (isPro()) revalidateLicense();
+  startSession();
 
   requestAnimationFrame(() => { fit(); });
   window.addEventListener('load', () => fit());

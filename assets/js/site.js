@@ -1,9 +1,9 @@
 /* ============================================================
    FOLIO — shared site layer
    Theme (light/dark), animated wordmark, nav + mobile menu,
-   local auth (login/register/account menu), Fenn chatbot,
+   server-backed accounts (login/register/account menu), Fenn chatbot,
    scroll reveals, counters, countdowns and social proof.
-   Everything runs locally in the browser.
+   CV data stays in this browser; accounts and Pro live on the Folio server.
    ============================================================ */
 (() => {
   'use strict';
@@ -142,21 +142,7 @@
     return parts.slice(0, 2).map(w => w[0]).join('').toUpperCase();
   }
 
-  const PRO_KEY = 'folio.pro.v1';
-  const LEGACY_PRO_KEY = 'cvstudio.pro.v1';
-  function hasLocalPro(){
-    try {
-      for (const key of [PRO_KEY, LEGACY_PRO_KEY]){
-        const raw = localStorage.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.pro === true) return true;
-      }
-    } catch (err){ /* storage blocked */ }
-    return false;
-  }
-
-  window.FolioUI = { icon, foxMark, fenn, initials, hasLocalPro };
+  window.FolioUI = { icon, foxMark, fenn, initials };
 
   /* ============================================================
      2. THEME (light / dark)
@@ -338,104 +324,116 @@
   }
 
   /* ============================================================
-     6. LOCAL AUTH
+     6. ACCOUNTS (server-backed)
      ============================================================ */
-  const USERS_KEY = 'folio.users.v1';
-  const SESSION_KEY = 'folio.session.v1';
-
-  function loadUsers(){
-    const raw = storage.get(USERS_KEY, []);
-    return Array.isArray(raw) ? raw.filter(u => u && typeof u === 'object' && typeof u.id === 'string' && typeof u.email === 'string') : [];
-  }
-  function saveUsers(users){
-    return storage.set(USERS_KEY, users);
-  }
-  function hashPassword(password, email){
-    const input = `${String(email || '').trim().toLowerCase()}::folio::${String(password || '')}`;
-    let h1 = 0x811c9dc5;
-    let h2 = 0x9e3779b9;
-    for (let i = 0; i < input.length; i++){
-      const c = input.charCodeAt(i);
-      h1 ^= c;
-      h1 = Math.imul(h1, 0x01000193);
-      h2 = (Math.imul(h2 ^ c, 0x85ebca6b) + 0x165667b1) | 0;
-    }
-    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
-  }
-  function sanitizeUser(u){
-    if (!u) return null;
-    return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, pro: u.pro === true };
-  }
-  function currentUser(){
-    const session = storage.get(SESSION_KEY, null);
-    if (!session || typeof session !== 'object' || typeof session.userId !== 'string') return null;
-    return sanitizeUser(loadUsers().find(u => u.id === session.userId));
-  }
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  let authUser = null;
 
-  function registerUser({ name, email, password }){
-    const cleanName = String(name || '').trim().slice(0, 80);
-    const cleanEmail = String(email || '').trim().toLowerCase().slice(0, 140);
-    const pass = String(password || '');
-    if (cleanName.length < 2) return { ok: false, error: 'Please enter your name (at least 2 characters).', field: 'name' };
-    if (!EMAIL_RE.test(cleanEmail)) return { ok: false, error: 'That email address doesn\u2019t look right. Check for typos.', field: 'email' };
-    if (pass.length < 6) return { ok: false, error: 'Your password needs at least 6 characters.', field: 'password' };
-    const users = loadUsers();
-    if (users.some(u => u.email === cleanEmail)) return { ok: false, error: 'An account with this email already exists. Try logging in instead.', field: 'email' };
-    const user = {
-      id: 'u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-      name: cleanName,
-      email: cleanEmail,
-      passHash: hashPassword(pass, cleanEmail),
-      createdAt: new Date().toISOString(),
-      pro: false
+  async function apiRequest(path, options = {}){
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs || 15000);
+    const opts = {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal
     };
-    users.push(user);
-    if (!saveUsers(users)) return { ok: false, error: 'Your browser blocked local storage, so the account could not be saved.' };
-    storage.set(SESSION_KEY, { userId: user.id, since: new Date().toISOString() });
-    notifyAuth();
-    return { ok: true, user: sanitizeUser(user) };
-  }
-
-  function loginUser({ email, password }){
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const pass = String(password || '');
-    if (!EMAIL_RE.test(cleanEmail)) return { ok: false, error: 'Enter the email address you registered with.', field: 'email' };
-    if (!pass) return { ok: false, error: 'Enter your password.', field: 'password' };
-    const users = loadUsers();
-    const user = users.find(u => u.email === cleanEmail);
-    if (!user || user.passHash !== hashPassword(pass, cleanEmail)){
-      return { ok: false, error: 'Wrong email or password. Try again or create a new account.', field: 'password' };
+    if (options.body !== undefined){
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(options.body);
     }
-    storage.set(SESSION_KEY, { userId: user.id, since: new Date().toISOString() });
-    notifyAuth();
-    return { ok: true, user: sanitizeUser(user) };
+    let res;
+    try {
+      res = await fetch(path, opts);
+    } catch (err){
+      return { ok: false, status: 0, data: { error: 'Could not reach the Folio server. Check your connection and try again.' } };
+    } finally {
+      clearTimeout(timer);
+    }
+    let data = null;
+    try { data = await res.json(); } catch (err){ data = null; }
+    if (!data || typeof data !== 'object') data = { error: 'Unexpected server response. Try again.' };
+    return { ok: res.ok, status: res.status, data };
   }
 
-  function logoutUser(){
-    try { localStorage.removeItem(SESSION_KEY); } catch (err){ /* blocked */ }
-    notifyAuth();
-    return true;
+  function currentUser(){
+    return authUser;
   }
 
-  function setUserPro(flag){
-    const session = storage.get(SESSION_KEY, null);
-    if (!session || typeof session.userId !== 'string') return false;
-    const users = loadUsers();
-    const user = users.find(u => u.id === session.userId);
-    if (!user) return false;
-    if (user.pro === (flag === true)) return true;
-    user.pro = flag === true;
-    saveUsers(users);
-    notifyAuth();
-    return true;
+  function normalizeUser(raw){
+    if (!raw || typeof raw !== 'object' || raw.id == null) return null;
+    return {
+      id: raw.id,
+      name: String(raw.name || ''),
+      email: String(raw.email || ''),
+      createdAt: String(raw.createdAt || ''),
+      plan: raw.plan === 'pro' ? 'pro' : 'free',
+      role: raw.role === 'admin' ? 'admin' : 'user'
+    };
   }
 
   function notifyAuth(){
     updateAuthUI();
-    const user = currentUser();
-    document.dispatchEvent(new CustomEvent('auth:updated', { detail: { user } }));
-    window.dispatchEvent(new CustomEvent('folio:authchange', { detail: { user } }));
+    document.dispatchEvent(new CustomEvent('auth:updated', { detail: { user: authUser } }));
+    window.dispatchEvent(new CustomEvent('folio:authchange', { detail: { user: authUser } }));
+  }
+
+  function applyUser(raw, forceNotify){
+    const next = normalizeUser(raw);
+    const before = JSON.stringify(authUser);
+    authUser = next;
+    if (forceNotify || JSON.stringify(authUser) !== before) notifyAuth();
+    return authUser;
+  }
+
+  async function refreshAuth(forceNotify){
+    const res = await apiRequest('/api/auth/me');
+    if (res.ok && res.data && res.data.user){
+      return applyUser(res.data.user, forceNotify === true);
+    }
+    if (res.status === 401){
+      applyUser(null, forceNotify === true);
+      return null;
+    }
+    if (forceNotify === true && authUser) notifyAuth();
+    return authUser;
+  }
+
+  async function registerUser(payload){
+    const name = String(payload && payload.name || '').trim();
+    const email = String(payload && payload.email || '').trim().toLowerCase();
+    const password = String(payload && payload.password || '');
+    if (name.length < 2) return { ok: false, error: 'Please enter your name (at least 2 characters).', field: 'name' };
+    if (name.length > 60) return { ok: false, error: 'Name is too long (max 60 characters).', field: 'name' };
+    if (!EMAIL_RE.test(email)) return { ok: false, error: 'That email address doesn\u2019t look right. Check for typos.', field: 'email' };
+    if (password.length < 8) return { ok: false, error: 'Your password needs at least 8 characters.', field: 'password' };
+    if (password.length > 200) return { ok: false, error: 'Password is too long.', field: 'password' };
+    const res = await apiRequest('/api/auth/register', { method: 'POST', body: { name, email, password } });
+    if (!res.ok || !res.data.user){
+      return { ok: false, error: res.data.error || 'Could not create your account. Try again.', field: res.data.field || 'email' };
+    }
+    applyUser(res.data.user, true);
+    return { ok: true, user: authUser };
+  }
+
+  async function loginUser(payload){
+    const email = String(payload && payload.email || '').trim().toLowerCase();
+    const password = String(payload && payload.password || '');
+    if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter the email address you registered with.', field: 'email' };
+    if (!password) return { ok: false, error: 'Enter your password.', field: 'password' };
+    const res = await apiRequest('/api/auth/login', { method: 'POST', body: { email, password } });
+    if (!res.ok || !res.data.user){
+      return { ok: false, error: res.data.error || 'Wrong email or password.', field: res.data.field || 'password' };
+    }
+    applyUser(res.data.user, true);
+    return { ok: true, user: authUser };
+  }
+
+  async function logoutUser(){
+    await apiRequest('/api/auth/logout', { method: 'POST', body: {} });
+    applyUser(null, true);
+    return true;
   }
 
   function renderAuthSlots(){
@@ -445,7 +443,7 @@
         slot.innerHTML = `<button type="button" class="fx-login-btn" data-auth-open="login">${icon('user')}<span>Log in</span></button>`;
         return;
       }
-      const proActive = user.pro || hasLocalPro();
+      const proActive = user.plan === 'pro';
       slot.innerHTML = `<div class="fx-account">
         <button type="button" class="fx-account-btn" data-account-toggle aria-haspopup="true" aria-expanded="false" title="Account menu">
           <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
@@ -459,8 +457,9 @@
           </div>
           <span class="fx-account-plan${proActive ? ' is-pro' : ''}">${icon(proActive ? 'crown' : 'user')}${proActive ? 'Folio Pro — active' : 'Free plan'}</span>
           <a href="app.html">${icon('file')}Open editor</a>
-          <a href="templates.html">${icon('layers')}Browse templates</a>
-          <a href="pricing.html">${icon('crown')}Plans &amp; pricing</a>
+          <a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Upgrade to Pro'}</a>
+          ${user.role === 'admin' ? `<a href="admin.html">${icon('shield')}Admin panel</a>` : ''}
+          <a href="pricing.html">${icon('layers')}Plans &amp; pricing</a>
           <button type="button" data-auth-logout>${icon('logout')}Log out</button>
         </div>
       </div>`;
@@ -473,12 +472,13 @@
 
   window.FolioAuth = {
     currentUser,
+    refresh: () => refreshAuth(false),
     register: registerUser,
     login: loginUser,
     logout: logoutUser,
-    setPro: setUserPro,
     open: mode => openAuth(mode),
-    close: () => closeAuth()
+    close: () => closeAuth(),
+    ready: Promise.resolve(null)
   };
 
   /* ---------- Auth modal ---------- */
@@ -499,9 +499,9 @@
           <div class="fx-auth-mascot">${fenn('fenn-lg')}</div>
           <h3>Meet Fenn,<br>your unfair advantage.</h3>
           <ul>
-            <li>${icon('check')}Save your CV &amp; Pro status to your profile</li>
-            <li>${icon('check')}3 free templates + 10 with Pro</li>
-            <li>${icon('check')}100% local — nothing leaves this browser</li>
+            <li>${icon('check')}Sign in on any device — Pro follows your account</li>
+            <li>${icon('check')}3 free templates + all 10 with Pro</li>
+            <li>${icon('check')}Your CV stays in this browser — never uploaded</li>
           </ul>
           <blockquote>&ldquo;Made my account, rebuilt my CV in 12 minutes, had an interview invite by Friday.&rdquo;<cite>— Noor, product designer</cite></blockquote>
         </aside>
@@ -511,23 +511,23 @@
             <button type="button" role="tab" data-auth-tab="register">Create account</button>
           </div>
           <h2 id="fxAuthTitle">Welcome back</h2>
-          <p class="fx-auth-sub" id="fxAuthSub">Log in to keep your CV and Pro status in one place.</p>
+          <p class="fx-auth-sub" id="fxAuthSub">Log in to manage your Pro plan and unlock all templates.</p>
           <form id="fxAuthForm" novalidate>
             <div class="fx-field" id="fxNameField" hidden>
               <label for="fxAuthName">Full name</label>
-              <input id="fxAuthName" name="name" type="text" autocomplete="name" placeholder="Alex Morgan" maxlength="80">
+              <input id="fxAuthName" name="name" type="text" autocomplete="name" placeholder="Alex Morgan" maxlength="60">
             </div>
             <div class="fx-field">
               <label for="fxAuthEmail">Email address</label>
-              <input id="fxAuthEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="140" required>
+              <input id="fxAuthEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
             </div>
             <div class="fx-field">
               <label for="fxAuthPassword">Password</label>
               <div class="fx-pass-row">
-                <input id="fxAuthPassword" name="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" maxlength="120" required>
+                <input id="fxAuthPassword" name="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" maxlength="200" required>
                 <button type="button" class="fx-pass-toggle" id="fxPassToggle" aria-label="Show password" aria-pressed="false">${icon('eye')}</button>
               </div>
-              <span class="fx-hint" id="fxPassHint" hidden>Use 6+ characters. Stored only as a hash in this browser.</span>
+              <span class="fx-hint" id="fxPassHint" hidden>Use 8+ characters. Stored as a salted hash on the server.</span>
             </div>
             <p class="fx-form-err" id="fxAuthError" role="alert" hidden></p>
             <button type="submit" class="btn btn-gold btn-lg btn-block" id="fxAuthSubmit">Log in</button>
@@ -535,7 +535,7 @@
           <div class="fx-auth-or"><span>or</span></div>
           <button type="button" class="btn btn-soft btn-block" data-auth-close>Continue as guest</button>
           <p class="fx-auth-foot" id="fxAuthFoot">New to Folio? <button type="button" class="fx-link" data-auth-switch="register">Create a free account</button></p>
-          <p class="fx-auth-privacy">${icon('shield')}Local-only accounts. No CV upload, no spam, no tracking.</p>
+          <p class="fx-auth-privacy">${icon('shield')}Server-backed accounts. Passwords hashed, HttpOnly session cookies, no CV upload, no spam, no tracking.</p>
         </section>
       </div>`;
     document.body.appendChild(authModal);
@@ -558,12 +558,23 @@
       }
     });
 
-    $('#fxAuthForm').addEventListener('submit', e => {
+    $('#fxAuthForm').addEventListener('submit', async e => {
       e.preventDefault();
+      const submit = $('#fxAuthSubmit');
+      if (submit.dataset.busy === '1') return;
+      submit.dataset.busy = '1';
+      submit.disabled = true;
+      const register = authMode === 'register';
+      const idleLabel = register ? 'Create free account' : 'Log in';
+      submit.textContent = register ? 'Creating account\u2026' : 'Logging in\u2026';
+      hideAuthError();
       const name = $('#fxAuthName').value;
       const email = $('#fxAuthEmail').value;
       const password = $('#fxAuthPassword').value;
-      const result = authMode === 'register' ? registerUser({ name, email, password }) : loginUser({ email, password });
+      const result = register ? await registerUser({ name, email, password }) : await loginUser({ email, password });
+      submit.dataset.busy = '';
+      submit.disabled = false;
+      submit.textContent = idleLabel;
       if (!result.ok){
         showAuthError(result.error);
         const fieldMap = { name: '#fxAuthName', email: '#fxAuthEmail', password: '#fxAuthPassword' };
@@ -571,7 +582,7 @@
         if (target) target.focus();
         return;
       }
-      const first = result.user.name.split(/\s+/)[0];
+      const first = (result.user.name || 'there').trim().split(/\s+/)[0];
       closeAuth();
       toast(authMode === 'register' ? `Welcome to Folio, ${first}. Your account is ready.` : `Welcome back, ${first}.`, 'success');
     });
@@ -598,8 +609,8 @@
     $('#fxPassHint').hidden = !register;
     $('#fxAuthTitle').textContent = register ? 'Create your account' : 'Welcome back';
     $('#fxAuthSub').textContent = register
-      ? 'One local account keeps your CV and Pro unlocks together on this browser.'
-      : 'Log in to keep your CV and Pro status in one place.';
+      ? 'One account keeps Pro unlocked wherever you sign in.'
+      : 'Log in to manage your Pro plan and unlock all templates.';
     $('#fxAuthSubmit').textContent = register ? 'Create free account' : 'Log in';
     $('#fxAuthFoot').innerHTML = register
       ? `Already have an account? <button type="button" class="fx-link" data-auth-switch="login">Log in</button>`
@@ -663,32 +674,32 @@
     {
       id: 'code',
       keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
-      reply: 'Got a license key or Pro code? Open the editor, click Upgrade to Pro, then "I have a license key". Paste it and press Activate — license keys are checked online against the store, so they cannot be guessed.'
+      reply: 'Folio does not use license keys or promo codes. Sign in, open the editor and click Upgrade to Pro, then pay \u20ac9.99 through Revolut with your reference. Once an admin verifies the payment, Pro is switched on for your account.'
     },
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'Pro is one payment, so there is nothing to cancel. If you bought through the checkout page, the store handles refunds and the license key stops working automatically. If you paid by Revolut transfer, email support@folio.cv within 14 days and we will refund you.'
+      reply: 'Pro is a one-time payment, so there is nothing to renew. If something is wrong, email support@folio.cv within 14 days with your payment reference. A pending Revolut payment can be cancelled in the upgrade window before you pay.'
     },
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'Pro is one payment of €9.99. Open the editor, click Upgrade to Pro and follow the checkout button — card, Apple Pay, iDEAL or Revolut on the payment page, or a Revolut bank transfer. You get a license key: paste it under "I have a license key" and Pro unlocks on this device. Keys are verified online, so refunded purchases stop working. Your CV never leaves your browser.'
+      reply: 'Pro is one payment of \u20ac9.99. Create a free account or log in, open the editor, click Upgrade to Pro and continue to Revolut payment. Pay \u20ac9.99 through the Revolut link or to the IBAN with the reference shown, then click "I have paid \u2014 submit for approval". An admin verifies it and Pro unlocks on your account \u2014 usually within one business day.'
     },
     {
       id: 'price',
-      keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '€', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
-      reply: 'Free to start — no card needed. Pro is €9.99 as a one-time payment (launch price, 66% off the regular €29). No subscription, no renewals. You keep whatever you build, even if you never upgrade.'
+      keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
+      reply: 'Free to start \u2014 no card needed. Pro is \u20ac9.99 as a one-time payment (launch price, 66% off the regular \u20ac29). No subscription, no renewals. You keep whatever you build, even if you never upgrade.'
     },
     {
       id: 'pro',
       keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
-      reply: 'Folio Pro unlocks all 10 templates, every accent colour and clean PDF exports without the footer watermark. One payment of €9.99, verified with a license key on this device — and saved to your account if you are logged in.'
+      reply: 'Folio Pro unlocks all 10 templates, every accent colour and clean PDF exports without the footer watermark. One payment of \u20ac9.99, tied to your Folio account \u2014 sign in on any device and it follows you.'
     },
     {
       id: 'free',
       keys: ['free', 'trial', 'cost nothing', 'start'],
-      reply: 'The free plan includes the full editor, live A4 preview, JSON backups and 3 templates: Premium, Editorial and ATS. You can download PDFs for free — they carry a small footer watermark until you go Pro.'
+      reply: 'The free plan includes the full editor, live A4 preview, JSON backups, the default gold accent and 3 templates: Premium, Editorial and ATS. You can download PDFs for free \u2014 they carry a small footer watermark until you go Pro.'
     },
     {
       id: 'templates',
@@ -703,12 +714,12 @@
     {
       id: 'privacy',
       keys: ['privacy', 'private', 'data', 'safe', 'secure', 'stored', 'store', 'gdpr', 'track', 'tracking', 'server'],
-      reply: 'Your CV never leaves your browser. It lives in local storage — the site only serves static files, no analytics, no tracking, and your CV is never uploaded or stored on a server. Use "Save backup" in the editor before clearing browser data.'
+      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded to the server. Your account email, password hash and Pro status are stored on the Folio server so Pro follows you across devices. Export a backup before clearing browser data.'
     },
     {
       id: 'account',
       keys: ['account', 'login', 'log in', 'sign in', 'register', 'sign up', 'signup', 'password', 'forgot'],
-      reply: 'Click Log in in the header to create a local account or sign in. Accounts live only in this browser. Your Pro status stays linked to your account while you are logged in.'
+      reply: 'Click Log in in the header to create a free account or sign in. Accounts live on the Folio server \u2014 passwords are stored as salted PBKDF2 hashes and sessions use an HttpOnly cookie. Your CV stays in this browser; Pro is tied to your account.'
     },
     {
       id: 'dark',
@@ -723,7 +734,7 @@
     {
       id: 'contact',
       keys: ['human', 'support', 'contact', 'person', 'email you', 'call'],
-      reply: 'For a human, email support@folio.cv — replies usually land within one business day. Otherwise I can help with pricing, Pro, templates, PDFs, privacy or accounts.'
+      reply: 'For a human, email support@folio.cv \u2014 replies usually land within one business day. Otherwise I can help with pricing, Pro, templates, PDFs, privacy or accounts.'
     },
     {
       id: 'thanks',
@@ -733,11 +744,11 @@
     {
       id: 'greeting',
       keys: ['hi', 'hello', 'hey', 'yo', 'sup', 'morning', 'hiya'],
-      reply: 'Hey! I am Fenn, the Folio fox. Ask me about pricing, Pro, templates, PDF exports, privacy or accounts.'
+      reply: 'Hey! I am Fenn, the Folio fox. Ask me about pricing, Pro, templates, PDF exports, privacy, accounts or payments.'
     }
   ];
-  const CHAT_CHIPS = ['How much is Pro?', 'Which templates are free?', 'How do I export a clean PDF?', 'Is my data private?', 'How do I pay?'];
-  const CHAT_FALLBACK = 'Good question — I am a small fox with a fixed playbook. I can help with pricing, Pro, templates, PDFs, privacy, accounts and checkout. Try a quick question below, or email support@folio.cv.';
+  const CHAT_CHIPS = ['How much is Pro?', 'How do I pay?', 'Which templates are free?', 'How do I export a clean PDF?', 'Where is my CV stored?'];
+  const CHAT_FALLBACK = 'Good question \u2014 I am a small fox with a fixed playbook. I can help with pricing, Pro, templates, PDFs, privacy, accounts and payments. Try a quick question below, or email support@folio.cv.';
 
   let chatEl = null;
   let chatFab = null;
@@ -835,7 +846,7 @@
       if (open){
         if (!chatGreeted){
           chatGreeted = true;
-          addMessage('bot', 'Hi, I\u2019m Fenn — the Folio fox. I can explain pricing, templates, Pro, PDF exports, privacy and more. What do you want to know?');
+          addMessage('bot', 'Hi, I\u2019m Fenn — the Folio fox. I can explain pricing, templates, Pro, PDF exports, privacy, accounts and payments. What do you want to know?');
         }
         setTimeout(() => { const input = $('#fxChatInput'); if (input && window.innerWidth > 520) input.focus(); }, 180);
         scrollLog();
@@ -1021,8 +1032,10 @@
       const logout = e.target.closest('[data-auth-logout]');
       if (logout){
         const user = currentUser();
-        logoutUser();
-        toast(user ? `Logged out. See you soon, ${user.name.split(/\s+/)[0]}.` : 'Logged out.', 'info');
+        const first = user ? user.name.split(/\s+/)[0] : '';
+        logoutUser().then(() => {
+          toast(first ? `Logged out. See you soon, ${first}.` : 'Logged out.', 'info');
+        });
         return;
       }
 
@@ -1063,7 +1076,7 @@
   initGlobalDelegates();
   buildAuthModal();
   updateAuthUI();
-  if (currentUser() && hasLocalPro() && !currentUser().pro) setUserPro(true);
+  window.FolioAuth.ready = refreshAuth(false);
   initNav();
   buildChat();
   initReveal();
@@ -1076,11 +1089,6 @@
     if (e.key === THEME_KEY){
       const val = e.newValue === 'dark' ? 'dark' : 'light';
       applyTheme(val, false);
-    }
-    if (e.key === USERS_KEY || e.key === SESSION_KEY){
-      updateAuthUI();
-      document.dispatchEvent(new CustomEvent('auth:updated', { detail: { user: currentUser() } }));
-      window.dispatchEvent(new CustomEvent('folio:authchange', { detail: { user: currentUser(), external: true } }));
     }
   });
 })();

@@ -1,0 +1,17 @@
+# Private backend + Pro assets — never publish to the public repo / GitHub Pages
+/server.py
+/protected/
+/data/
+/__pycache__/
+*.pyc
+
+# Local databases, env files and packaged builds
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+*.zip
+Thumbs.db
+.DS_Store
