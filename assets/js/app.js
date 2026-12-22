@@ -42,9 +42,9 @@
     discount: '66%',
     payment: {
       bank: 'Revolut',
-      holder: '',
+      holder: 'Vince d',
       iban: 'NL78REVO4930565251',
-      link: ''
+      link: 'https://revolut.me/vinced08'
     },
     orderKey: 'folio.order.ref.v1',
     // Support/override codes. Never advertise these in the page copy.
@@ -1536,12 +1536,13 @@
   function paymentDetails(){
     const pay = PRO_CONFIG.payment || {};
     const iban = String(pay.iban || '').replace(/\s+/g, '').toUpperCase();
+    const rawLink = String(pay.link || '').trim();
     return {
       bank: pay.bank || 'Revolut',
       holder: String(pay.holder || '').trim(),
       iban,
       ibanPretty: formatIban(iban),
-      link: has(pay.link) ? pay.link : ''
+      link: /^https:\/\//i.test(rawLink) ? rawLink : ''
     };
   }
 
@@ -1619,6 +1620,11 @@
   function paywallOfferHTML(){
     const pay = paymentDetails();
     const ready = !!(pay.link || pay.iban);
+    const note = ready
+      ? (pay.link
+          ? `<b>Revolut checkout.</b> Pay ${esc(PRO_CONFIG.price)} on the Revolut payment page with card, Apple Pay or Revolut${pay.iban ? ', or by bank transfer' : ''} — unlocked on this device after you confirm.`
+          : `<b>Revolut checkout.</b> One-time bank transfer of ${esc(PRO_CONFIG.price)}, unlocked on this device after you confirm.`)
+      : '<b>Checkout is being finalised.</b> Use a Pro code if you already have one.';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Folio Pro</span>
@@ -1647,7 +1653,7 @@
         </div>
         <p class="pay-error" id="payError" role="alert" hidden></p>
       </form>
-      <p class="pay-note">${ready ? `<b>Revolut checkout.</b> ${pay.link ? 'Pay via the Revolut payment page or' : 'One-time'} bank transfer${pay.link ? '' : ` of ${esc(PRO_CONFIG.price)}`}, unlocked on this device after you confirm.` : '<b>Checkout is being finalised.</b> Use a Pro code if you already have one.'}</p>`;
+      <p class="pay-note">${note}</p>`;
   }
 
   function paywallCheckoutHTML(){
@@ -1663,7 +1669,7 @@
     }
     const ref = orderReference();
     const linkButton = pay.link
-      ? `<a class="btn btn-gold btn-block" href="${esc(pay.link)}" target="_blank" rel="noopener" ${pay.iban ? '' : 'data-autofocus'}>Open Revolut payment page — ${esc(PRO_CONFIG.price)}</a>`
+      ? `<a class="btn btn-gold btn-block" href="${esc(pay.link)}" target="_blank" rel="noopener" data-autofocus>Open Revolut payment page — ${esc(PRO_CONFIG.price)}</a>`
       : '';
     const transferBlock = pay.iban ? `
       <div class="pay-transfer" aria-label="Revolut transfer details">
@@ -1680,22 +1686,29 @@
       </ol>` : '';
     const unlockClass = pay.link ? 'btn-ink' : 'btn-gold';
     const unlockLabel = pay.link && !pay.iban ? `I have paid — unlock Pro on this device` : `I have sent ${esc(PRO_CONFIG.price)} — unlock Pro`;
+    const heading = pay.link ? `Pay ${esc(PRO_CONFIG.price)} with Revolut` : `Pay ${esc(PRO_CONFIG.price)} by bank transfer`;
+    const intro = pay.link && pay.iban
+      ? 'Use the Revolut payment page or transfer to the IBAN below. Then confirm to unlock Pro on this device.'
+      : pay.link
+        ? 'Complete the payment on Revolut, then confirm below.'
+        : 'Transfer the one-time payment to our Revolut account. Your Pro unlock applies to this device.';
     return `<button type="button" class="modal-x" data-close-pay aria-label="Close">&times;</button>
       <button type="button" class="pay-back" data-pay="offer">← Back</button>
       <div class="pay-head">
         <span class="pay-kicker">${ICONS.crown} Revolut checkout</span>
-        <h2 id="payTitle">${pay.link && !pay.iban ? 'Pay with Revolut' : `Pay ${esc(PRO_CONFIG.price)} by bank transfer`}</h2>
-        <p>${pay.link && pay.iban ? 'Use the Revolut payment page or transfer to the IBAN below.' : pay.link ? 'Complete the payment on Revolut, then confirm below.' : 'Transfer the one-time payment to our Revolut account. Your Pro unlock applies to this device.'}</p>
+        <h2 id="payTitle">${heading}</h2>
+        <p>${intro}</p>
       </div>
       <div class="pay-order">
         <div><b>Folio Pro</b><span>One-time unlock on this device</span></div>
         <b>${esc(PRO_CONFIG.price)}</b>
       </div>
       ${linkButton}
+      ${pay.link ? `<p class="pay-link-hint">Enter <b>${esc(PRO_CONFIG.price)}</b> on the Revolut page, then come back and confirm below.</p>` : ''}
       ${linkButton && transferBlock ? '<div class="pay-or"><span>or transfer by bank</span></div>' : ''}
       ${transferBlock}
       <p class="pay-error" id="payError" role="alert" hidden></p>
-      <button type="button" class="btn ${unlockClass} btn-block" data-pay="sent" ${pay.link && !pay.iban ? '' : 'data-autofocus'}>${unlockLabel}</button>
+      <button type="button" class="btn ${unlockClass} btn-block" data-pay="sent" ${pay.link ? '' : 'data-autofocus'}>${unlockLabel}</button>
       <p class="pay-note"><b>One-time payment.</b> Your Pro unlock lives in this browser. Payments go straight to Revolut — this site never asks for card details and never uploads your CV.</p>`;
   }
 
@@ -1736,11 +1749,13 @@
       : paywallOfferHTML();
     const body = $('#payBody');
     if (body) body.innerHTML = html;
+    const card = payModal.querySelector('.pay-card');
+    if (card) card.scrollTop = 0;
   }
 
   function focusPaywall(){
     const target = payModal.querySelector('[data-autofocus]') || payModal.querySelector('button, input');
-    if (target) target.focus();
+    if (target) target.focus({ preventScroll: true });
   }
 
   function openPaywall(view){
@@ -1800,8 +1815,6 @@
     const step = act.dataset.pay;
 
     if (step === 'checkout'){
-      const pay = paymentDetails();
-      if (pay.link){ window.open(pay.link, '_blank', 'noopener'); return; }
       payView = 'checkout'; renderPaywall(); focusPaywall(); return;
     }
     if (step === 'offer'){ payView = 'offer'; renderPaywall(); focusPaywall(); return; }

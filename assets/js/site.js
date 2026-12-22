@@ -673,7 +673,7 @@
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'Checkout is a one-time €9.99 bank transfer to our Revolut IBAN. In the editor, click Upgrade to Pro, then Continue to Revolut checkout, copy the IBAN and reference, send the payment, then tap Unlock Pro. Your CV never leaves your browser.'
+      reply: 'Checkout is a one-time €9.99 payment through our Revolut payment page (card, Apple Pay or Revolut) or a bank transfer to our Revolut IBAN. In the editor, click Upgrade to Pro, then Continue to Revolut checkout, pay or transfer, come back and tap Unlock Pro. Your CV never leaves your browser.'
     },
     {
       id: 'price',
