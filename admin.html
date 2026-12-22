@@ -148,6 +148,20 @@
         <p class="adm-empty" id="admUsersEmpty" hidden>No accounts match this filter.</p>
       </div>
     </section>
+
+    <section class="adm-card" id="admMailCard" hidden>
+      <div class="adm-head">
+        <div>
+          <h2>Approval mail</h2>
+          <p class="adm-sub">When a payment is approved the buyer gets a "Pro is active" mail. Send a test to the fallback inbox to confirm the provider is wired.</p>
+        </div>
+        <div class="adm-tools">
+          <button type="button" class="btn btn-ghost" id="admMailTest">Send test mail</button>
+        </div>
+      </div>
+      <p class="adm-sub" id="admMailState">Checking…</p>
+      <p class="adm-sub" id="admMailResult" hidden></p>
+    </section>
   </div>
 
 </main>

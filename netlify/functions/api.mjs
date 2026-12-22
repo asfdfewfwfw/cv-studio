@@ -38,6 +38,7 @@ const ADMIN_TOKEN = String(process.env.FOLIO_ADMIN_TOKEN || '').trim();
    the editor polls /api/auth/me and unlocks itself. */
 const RESEND_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const MAIL_FROM = String(process.env.FOLIO_MAIL_FROM || 'Folio <onboarding@resend.dev>').trim();
+const MAIL_TO = String(process.env.FOLIO_MAIL_TO || 'darkkn7ght281@gmail.com').trim();
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -212,8 +213,10 @@ const adminUser = user => ({
   planSource: user.planSource || ''
 });
 
+/* Resend only delivers to arbitrary recipients from a verified domain, so the
+   result is reported back to the admin instead of being swallowed. */
 async function sendProMail(user, payment) {
-  if (!RESEND_KEY) return;
+  if (!RESEND_KEY) return { sent: false, reason: 'no-key' };
   const amount = (payment && payment.amountLabel) || PRICE_LABEL;
   const reference = (payment && payment.reference) || '';
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px;color:#101828">
@@ -225,7 +228,7 @@ async function sendProMail(user, payment) {
   <p style="margin:0;font-size:13px;color:#667085;line-height:1.6">Keep this mail as your receipt: ${reference ? `reference <b>${reference}</b>, ` : ''}${amount}, paid once. Questions: support@folio.cv</p>
 </div>`;
   try {
-    await fetch('https://api.resend.com/emails', {
+    const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${RESEND_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -235,8 +238,16 @@ async function sendProMail(user, payment) {
         html
       })
     });
+    if (res.ok) return { sent: true };
+    let reason = `http-${res.status}`;
+    try {
+      const body = await res.json();
+      if (body && body.message) reason = String(body.message).slice(0, 160);
+    } catch (err) { /* keep the status code */ }
+    return { sent: false, reason };
   } catch (err) {
     /* A dead mail provider must never block an approval. */
+    return { sent: false, reason: 'network' };
   }
 }
 
@@ -254,6 +265,7 @@ export default async (req) => {
       accounts: true,
       paid: true,
       proBundle: 'static',
+      mail: Boolean(RESEND_KEY),
       price: pricePayload()
     });
   }
@@ -469,6 +481,17 @@ export default async (req) => {
     });
   }
 
+  if (path === '/api/admin/mail-test' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    if (!RESEND_KEY) return json({ ok: false, mail: { sent: false, reason: 'RESEND_API_KEY is not set.' } }, 400);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const to = normalizeEmail(parsed.data.to) || MAIL_TO;
+    if (!EMAIL_RE.test(to)) return json({ error: 'A valid email is required.' }, 400);
+    const mail = await sendProMail({ email: to, name: 'Folio admin' }, { amountLabel: PRICE_LABEL, reference: 'REV-TEST0000' });
+    return json({ ok: mail.sent, to, from: MAIL_FROM, mail }, mail.sent ? 200 : 502);
+  }
+
   if (path === '/api/admin/users' && req.method === 'GET') {
     if (!adminOk) return json({ error: 'Not authorised.' }, 403);
     const listed = await users().list({});
@@ -531,8 +554,8 @@ export default async (req) => {
     const updated = { ...payment, status: 'paid', paidAt: now, updatedAt: now };
     await payments().setJSON(reference, updated);
     const upgraded = await grantPro(user, updated);
-    await sendProMail(upgraded, updated);
-    return json({ ok: true, payment: publicPayment(updated) });
+    const mail = await sendProMail(upgraded, updated);
+    return json({ ok: true, payment: publicPayment(updated), mail });
   }
 
   if (path === '/api/admin/reject' && req.method === 'POST') {

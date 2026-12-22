@@ -46,7 +46,11 @@
     tokenInput: $('#admToken'),
     tokenError: $('#admTokenError'),
     tokenBtn: $('#admTokenBtn'),
-    usersCard: $('#admUsersCard')
+    usersCard: $('#admUsersCard'),
+    mailCard: $('#admMailCard'),
+    mailState: $('#admMailState'),
+    mailResult: $('#admMailResult'),
+    mailTest: $('#admMailTest')
   };
 
   const TOKEN_KEY = 'folio.admin.token';
@@ -230,6 +234,10 @@
     }
     mode = 'token';
     els.loginForm.hidden = true;
+    els.mailCard.hidden = false;
+    els.mailState.textContent = (health.data && health.data.mail === true)
+      ? 'Provider: configured. Send a test to confirm delivery.'
+      : 'Provider: no RESEND_API_KEY set — approvals still work, the buyer just is not mailed.';
     adminToken = readToken();
     if (!adminToken){
       syncHeader();
@@ -642,6 +650,30 @@
 
   els.refresh.addEventListener('click', () => {
     loadOverview(false);
+  });
+
+  /* The approval mail is optional infrastructure, so the panel offers a
+     one-click probe instead of making the admin approve a real payment to
+     find out whether Resend is wired. */
+  els.mailTest.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    els.mailTest.disabled = true;
+    els.mailResult.hidden = false;
+    els.mailResult.textContent = 'Sending…';
+    const res = await api('/api/admin/mail-test', { method: 'POST', body: {} });
+    busy = false;
+    els.mailTest.disabled = false;
+    if (res.ok && res.data.mail && res.data.mail.sent){
+      els.mailResult.textContent = `Sent to ${res.data.to} from ${res.data.from}.`;
+      els.mailState.textContent = 'Provider: configured and delivering.';
+      toast('Test mail sent.');
+      return;
+    }
+    const reason = (res.data.mail && res.data.mail.reason) || res.data.error || 'The provider refused the message.';
+    els.mailResult.textContent = `Not delivered — ${reason}`;
+    els.mailState.textContent = 'Provider: configured, delivery blocked.';
+    toast('Test mail failed.', true);
   });
 
   function startAutoRefresh(){
