@@ -230,10 +230,6 @@
     }
     mode = 'token';
     els.loginForm.hidden = true;
-    els.usersCard.hidden = true;
-    if (els.statUsers) els.statUsers.closest('.adm-stat').hidden = true;
-    if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
-    if (els.statFree) els.statFree.closest('.adm-stat').hidden = true;
     adminToken = readToken();
     if (!adminToken){
       syncHeader();
@@ -276,17 +272,31 @@
     if (busy) return false;
     busy = true;
     if (!silent && els.refresh) els.refresh.disabled = true;
-    const res = mode === 'token'
-      ? await api('/api/admin/payments')
-      : await api('/api/admin/overview');
+    let res;
+    if (mode === 'token'){
+      const [payRes, userRes] = await Promise.all([
+        api('/api/admin/payments'),
+        api('/api/admin/users')
+      ]);
+      res = payRes.ok
+        ? { ok: true, status: 200, data: { payments: payRes.data.payments || [], users: userRes.ok ? (userRes.data.users || []) : [] } }
+        : payRes;
+      if (payRes.ok && !userRes.ok) toast('Accounts could not be loaded — payments are current.', true);
+    } else {
+      res = await api('/api/admin/overview');
+    }
     busy = false;
     if (els.refresh) els.refresh.disabled = false;
     if (res.ok && mode === 'token'){
       const rows = Array.isArray(res.data.payments) ? res.data.payments : [];
+      const accounts = Array.isArray(res.data.users) ? res.data.users : [];
       overview = {
         payments: rows,
-        users: [],
+        users: accounts,
         stats: {
+          users: accounts.length,
+          pro: accounts.filter(u => u.plan === 'pro').length,
+          free: accounts.filter(u => u.plan !== 'pro').length,
           revenueCents: rows.filter(r => r.status === 'paid').reduce((sum, r) => sum + (Number(r.amountCents) || 0), 0),
           awaitingPayments: rows.filter(r => r.status === 'submitted').length
         }
@@ -388,6 +398,24 @@
     </tr>`;
   }
 
+  /* Netlify accounts are keyed by email, so token-mode actions carry the
+     address instead of the SQLite row id the server build uses. */
+  function userRowToken(u){
+    const isPro = u.plan === 'pro';
+    const isAdmin = u.role === 'admin';
+    const planBtn = `<button type="button" class="btn ${isPro ? 'btn-ghost' : 'btn-gold'}" data-act="uplan" data-email="${esc(u.email)}" data-plan="${isPro ? 'free' : 'pro'}">${isPro ? 'Set Free' : 'Grant Pro'}</button>`;
+    const delBtn = `<button type="button" class="btn btn-danger adm-reject" data-act="udelete" data-email="${esc(u.email)}">Delete</button>`;
+    return `<tr>
+      <td class="adm-muted">—</td>
+      <td><span class="adm-strong">${esc(u.name || '—')}</span>${u.payments ? `<span class="adm-note">${u.payments} payment${u.payments === 1 ? '' : 's'}</span>` : ''}</td>
+      <td><span class="adm-mono">${esc(u.email)}</span></td>
+      <td>${isPro ? '<span class="adm-badge adm-badge-pro">Pro</span>' : '<span class="adm-badge">Free</span>'}</td>
+      <td>${isAdmin ? '<span class="adm-badge adm-badge-admin">Admin</span>' : '<span class="adm-badge">User</span>'}</td>
+      <td><span class="adm-dates">${esc(fmtDate(u.createdAt) || '—')}</span></td>
+      <td class="adm-right"><div class="adm-actions">${planBtn}${delBtn}</div></td>
+    </tr>`;
+  }
+
   function render(){
     if (!overview) return;
     renderStats();
@@ -401,7 +429,7 @@
     els.paymentsEmpty.hidden = shownPayments.length > 0;
     els.paymentsEmpty.textContent = payments.length ? 'No payments match this filter.' : 'No payments yet.';
 
-    els.usersBody.innerHTML = shownUsers.map(userRow).join('');
+    els.usersBody.innerHTML = shownUsers.map(mode === 'token' ? userRowToken : userRow).join('');
     els.usersEmpty.hidden = shownUsers.length > 0;
     els.usersEmpty.textContent = users.length ? 'No accounts match this filter.' : 'No accounts yet.';
 
@@ -451,6 +479,29 @@
 
     /* Netlify Functions key payments by reference, not by row id. */
     if (mode === 'token'){
+      if (act === 'uplan'){
+        const email = btn.dataset.email || '';
+        const plan = btn.dataset.plan === 'pro' ? 'pro' : 'free';
+        if (!email) return;
+        if (plan === 'free' && !confirm(`Set ${email} to Free?\n\nPro templates, accents and clean PDF exports lock immediately on that account.`)) return;
+        await runAction(
+          btn,
+          () => api('/api/admin/user', { method: 'POST', body: { email, plan } }),
+          plan === 'pro' ? 'Pro granted.' : 'Set to Free.'
+        );
+        return;
+      }
+      if (act === 'udelete'){
+        const email = btn.dataset.email || '';
+        if (!email) return;
+        if (!confirm(`Delete the account ${email}?\n\nThis removes the user, their sessions stop working and their payment records are deleted. This cannot be undone.`)) return;
+        await runAction(
+          btn,
+          () => api('/api/admin/user', { method: 'POST', body: { email, delete: true } }),
+          'Account deleted.'
+        );
+        return;
+      }
       if (act === 'approve' || act === 'reject'){
         if (!ref) return;
         const verb = act === 'approve' ? 'Approve' : 'Reject';

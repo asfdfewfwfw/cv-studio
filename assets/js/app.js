@@ -284,6 +284,7 @@
   let successTemplate = null;
   let payView = 'offer';
   let payState = { billing: null, checkout: null, currentPayment: null, completed: false, error: '' };
+let payPoll = null;
 
   const isPro = () => !!(staticFree || (authUser && authUser.plan === 'pro'));
   const isLocked = id => isProTemplate(id) && !isPro();
@@ -1610,6 +1611,7 @@
         <h2 id="payTitle">Pro is active</h2>
         <p>All 10 templates, every accent and watermark-free PDFs are unlocked${authUser ? ` on <b>${esc(authUser.email)}</b>` : ''}.${tplName ? ` The <b>${esc(tplName)}</b> template is ready for you.` : ''}</p>
         <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>${tplName ? 'Open this template' : 'Start building'}</button>
+        <div class="pay-alt"><button type="button" class="link-btn" data-pay="receipt">Download receipt</button></div>
       </div>`;
   }
 
@@ -1634,7 +1636,8 @@
         ${paid ? `<div class="pay-transfer-row"><span>Approved</span><b>${esc(approved || 'Yes')}</b></div>` : '<div class="pay-transfer-row"><span>Access</span><b>Granted by admin</b></div>'}
         ${paid && paid.reference ? `<div class="pay-transfer-row"><span>Reference</span><b class="pay-mono">${esc(paid.reference)}</b></div>` : ''}
       </div>
-      <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>Start building</button>`;
+      <button type="button" class="btn btn-gold btn-block" data-pay="done" data-autofocus>Start building</button>
+      ${paid ? '<div class="pay-alt"><button type="button" class="link-btn" data-pay="receipt">Download receipt</button></div>' : ''}`;
   }
 
   function renderPaywall(){
@@ -1651,6 +1654,8 @@
     if (body) body.innerHTML = html;
     const card = payModal.querySelector('.pay-card');
     if (card) card.scrollTop = 0;
+    if (payView === 'submitted' && authUser && payModal.classList.contains('open')) startPayPolling();
+    else stopPayPolling();
   }
 
   function focusPaywall(){
@@ -1693,6 +1698,7 @@
   }
 
   function closePaywall(){
+    stopPayPolling();
     payModal.classList.remove('open');
     payModal.setAttribute('aria-hidden', 'true');
     payModal.inert = true;
@@ -1847,6 +1853,105 @@
     focusPaywall();
   }
 
+  /* Approval happens on the admin's side, so the buyer's tab keeps asking.
+     One cheap /api/auth/me every 20s beats "click refresh and hope". */
+  function startPayPolling(){
+    if (payPoll || !authUser) return;
+    payPoll = setInterval(pollActivation, 20000);
+  }
+
+  function stopPayPolling(){
+    if (!payPoll) return;
+    clearInterval(payPoll);
+    payPoll = null;
+  }
+
+  async function pollActivation(){
+    if (!payModal.classList.contains('open') || payView !== 'submitted' || !authUser){
+      stopPayPolling();
+      return;
+    }
+    if (document.visibilityState !== 'visible') return;
+    const res = await appApi('/api/auth/me');
+    if (!res.ok || !res.data.user || res.data.user.plan !== 'pro') return;
+    stopPayPolling();
+    await refreshCurrentUser();
+    payState.completed = true;
+    payView = 'success';
+    renderPaywall();
+    focusPaywall();
+    toast('Pro is active — your account is unlocked.');
+  }
+
+  /* A plain printable receipt: no PDF library, no server round-trip, the
+     browser's own "Save as PDF" does the rest. */
+  function openReceipt(payment){
+    const pay = revolutDetails();
+    const amount = payment.amountLabel || pay.amountLabel;
+    const issued = payment.paidAt || payment.updatedAt || payment.createdAt || new Date().toISOString();
+    const buyerName = (authUser && authUser.name) || '—';
+    const buyerEmail = (authUser && authUser.email) || (payment.userEmail || '—');
+    const rows = [
+      ['Receipt number', payment.reference || '—'],
+      ['Issued', shortDate(issued) || '—'],
+      ['Buyer', buyerName],
+      ['Email', buyerEmail],
+      ['Product', 'Folio Pro — lifetime access, one-time payment'],
+      ['Payment method', 'Revolut or bank transfer'],
+      ['Status', 'Paid'],
+      ['Amount', amount]
+    ];
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Folio receipt ${payment.reference || ''}</title>
+<style>
+  @page { size: A4; margin: 18mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #101828; background: #fff; }
+  .sheet { max-width: 720px; margin: 0 auto; padding: 32px 28px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #c8a15a; padding-bottom: 18px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
+  .muted { color: #667085; font-size: 13px; margin: 4px 0 0; }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: #0d1b33; }
+  .total { font-size: 26px; font-weight: 700; text-align: right; }
+  table { width: 100%; border-collapse: collapse; margin: 26px 0 0; }
+  th, td { text-align: left; padding: 9px 0; border-bottom: 1px solid #e6e3da; vertical-align: top; }
+  th { width: 38%; font-weight: 500; color: #667085; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+  td { font-weight: 600; }
+  .note { margin-top: 26px; font-size: 13px; color: #667085; line-height: 1.6; }
+  .foot { margin-top: 30px; padding-top: 16px; border-top: 1px solid #e6e3da; font-size: 12px; color: #667085; display: flex; justify-content: space-between; gap: 18px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  @media print { .sheet { padding: 0; } }
+</style></head><body><div class="sheet">
+  <header>
+    <div>
+      <div class="brand">Folio</div>
+      <p class="muted">CV builder · folio-cv-builder.netlify.app</p>
+    </div>
+    <div>
+      <div class="total">${amount}</div>
+      <p class="muted" style="text-align:right">Paid in full</p>
+    </div>
+  </header>
+  <h1 style="margin-top:26px;font-size:17px">Receipt</h1>
+  <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</td></tr>`).join('')}</table>
+  <p class="note">One-time payment for Folio Pro. No subscription, no renewal, no further charges. This receipt covers lifetime access to all ten templates, every accent colour and watermark-free PDF exports on the account above.</p>
+  <div class="foot">
+    <span>Seller: Vince d · Revolut<br>IBAN <span class="mono">${pay.ibanPretty || pay.iban || '—'}</span></span>
+    <span style="text-align:right">Keep this receipt for your records.<br>Questions: support@folio.cv</span>
+  </div>
+</div></body></html>`;
+    const win = window.open('', '_blank');
+    if (!win){
+      toast('Allow pop-ups to open the receipt.');
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => { try { win.print(); } catch (err){ /* user can print from the tab */ } }, 300);
+  }
+
   async function cancelPayment(){
     const ref = (payState.checkout && payState.checkout.reference) || '';
     if (!ref){ payView = 'offer'; renderPaywall(); return; }
@@ -1867,7 +1972,7 @@
     focusPaywall();
   }
 
-  payModal.addEventListener('click', e => {
+  payModal.addEventListener('click', async e => {
     if (e.target.closest('[data-close-pay]')){ closePaywall(); return; }
 
     const copy = e.target.closest('[data-copy]');
@@ -1887,6 +1992,16 @@
     if (step === 'offer'){ payState.error = ''; payView = 'offer'; renderPaywall(); focusPaywall(); return; }
     if (step === 'refresh'){ refreshPaymentStatus(); return; }
     if (step === 'cancel'){ cancelPayment(); return; }
+    if (step === 'receipt'){
+      const known = paymentByStatus('paid');
+      if (known){ openReceipt(known); return; }
+      act.disabled = true;
+      await loadBilling(true);
+      const fresh = paymentByStatus('paid') || payState.currentPayment || {};
+      act.disabled = false;
+      openReceipt(fresh);
+      return;
+    }
     if (step === 'done'){ closePaywall(); return; }
   });
 

@@ -60,6 +60,8 @@ Payments live in a third Blobs store, `folio-payments`, keyed by the reference (
 | POST | `/api/billing/revolut/confirm` | session | `200 {payment, user, pendingApproval:true}`; `400`/`404`/`409` |
 | POST | `/api/billing/revolut/cancel` | session | `200 {payment}`; `409` if already paid |
 | GET | `/api/admin/payments` | `x-folio-admin` | `{ok, price, payments}` (newest first, max 200) |
+| GET | `/api/admin/users` | `x-folio-admin` | `{ok, users}` (max 500, newest first) |
+| POST | `/api/admin/user` | `x-folio-admin` | `{email, plan}` or `{email, role}` or `{email, delete:true}` |
 | POST | `/api/admin/approve` | `x-folio-admin` | `{reference}` → payment `paid`, user `pro` |
 | POST | `/api/admin/reject` | `x-folio-admin` | `{reference}` → payment `canceled` |
 
@@ -77,6 +79,8 @@ Netlify environment variables:
 | `FOLIO_REVOLUT_LINK` | `https://revolut.me/vinced08` | Revolut payment page. |
 | `FOLIO_REVOLUT_IBAN` | `NL78REVO4930565251` | Bank transfer fallback. |
 | `FOLIO_REVOLUT_HOLDER` | `Vince d` | Account holder shown in the paywall. |
+| `RESEND_API_KEY` | — | Optional. When set, approving a payment mails the buyer "Folio Pro is active". Without it the editor still unlocks itself by polling. |
+| `FOLIO_MAIL_FROM` | `Folio <onboarding@resend.dev>` | Sender for that mail. Resend only delivers to arbitrary addresses from a verified domain. |
 
 ## Pages & files
 
@@ -86,7 +90,7 @@ Netlify environment variables:
 | `app.html` | The CV editor: details form, live A4 preview, template and accent selection, PDF print flow. |
 | `templates.html` | All ten templates with mini previews, tags, free/Pro labels and direct use buttons. |
 | `pricing.html` | Free (€0) vs Pro (€9.99 once), what each unlocks, how payment works, FAQ. |
-| `admin.html` | Admin panel: approves/rejects Revolut references. Token mode on Netlify, session mode on the self-hosted server. Noindex. |
+| `admin.html` | Admin panel: approves/rejects Revolut references, grants/revokes Pro, deletes accounts. Token mode on Netlify, session mode on the self-hosted server. Noindex. |
 | `netlify/functions/api.mjs` | Netlify Function powering the public site: health, auth, billing, admin. Uses Netlify Blobs. |
 | `themas.html` / `prijzen.html` | English redirect stubs for old Dutch URLs. |
 | `server.py` | Python stdlib backend: static server + JSON API + SQLite + gated Pro bundle. **Never publish this file.** |
@@ -133,12 +137,12 @@ Both backends implement the same model; only the storage and the admin auth diff
   2. `POST /api/billing/revolut/start` creates a `pending` payment with a server-generated reference (`REV-…`) and returns the Revolut link `https://revolut.me/vinced08`, holder `Vince d`, IBAN `NL78REVO4930565251`, the €9.99 amount and the reference. If a payment is already `submitted`, the server returns `409 awaiting_approval` with its reference.
   3. The checkout view shows the Revolut link, IBAN, amount and reference (copy buttons), then the user pays and clicks **I have paid — submit for approval**. Optional payer name / note are collected for matching.
   4. `POST /api/billing/revolut/confirm` moves `pending → submitted` (or with `FOLIO_REVOLUT_AUTO_CONFIRM=1` marks it paid and sets the account to Pro). It always requires the signed-in owner's reference.
-  5. The editor shows **Awaiting approval** with a Refresh status button. `POST /api/billing/revolut/cancel` cancels a `pending` payment; a submitted one must be rejected by the admin.
-  6. In `/admin`, the admin sees submitted payments and clicks **Approve → Pro** or **Reject**. Approve sets the payment to `paid` with `paidAt` and switches the user to `plan = 'pro'`. Reject sets it to `canceled`.
+  5. The editor shows **Awaiting approval**. It polls `/api/auth/me` every 20 seconds while that view is open, so Pro switches on by itself once the admin approves — the **Refresh status** button is there for an impatient click. `POST /api/billing/revolut/cancel` cancels a `pending` payment; a submitted one must be rejected by the admin.
+  6. In `/admin`, the admin sees submitted payments and clicks **Approve → Pro** or **Reject**. Approve sets the payment to `paid` with `paidAt`, switches the user to `plan = 'pro'` and (with `RESEND_API_KEY`) mails the buyer. Reject sets it to `canceled`.
   7. Back in the editor, **Refresh status** calls `/api/auth/me` + `/api/billing`. Once `plan === 'pro'`, the client loads `/api/pro/bundle.js`, unlocks all templates/accents, and the user continues building. Any custom accent and any Pro template are kept only while the server reports Pro.
 - **Pro bundle gating:** `GET /api/pro/bundle.js` returns `401` signed out, `403` signed in but not Pro, and `200` only when `plan === 'pro'`. Responses are `Cache-Control: no-store`, `Vary: Cookie`. `protected/pro.js` itself is blocked from static serving (`PRIVATE_TOP`) so it cannot be fetched directly.
 - **Free vs Pro in the editor:** Free gets the 3 free templates, the default gold accent, full editor, live A4 preview, JSON backup export/import, and PDF export with the small footer watermark (`Made with Folio · free version`). Pro adds all 10 templates, every palette accent + custom colour picker, and watermark-free PDF export. `enforcePlan()` strips a Pro template or non-default accent when no server Pro is active (e.g. after logout, downgrade, or importing a backup), falling back to Premium + gold.
-- **Managing Pro / downgrade:** Pro users see a Pro active view with payment history from `/api/billing`. Downgrades are admin-only (in `/admin`, set the user to Free) — the client has no self-deactivate switch.
+- **Managing Pro / downgrade:** Pro users see a Pro active view with payment history from `/api/billing` and a **Download receipt** button that opens a printable receipt (reference, amount, date, buyer, seller, IBAN) in a new tab. Downgrades are admin-only (in `/admin`, set the user to Free) — the client has no self-deactivate switch.
 - **URL parameters:** `app.html?upgrade=1` (or `?pro=1`) opens the paywall; `app.html?template=<id>` selects a template (opening the paywall if Pro-only); `app.html?paid=1` is a return marker that reopens the awaiting/payment view after login; parameters are stripped from the URL afterwards. There are no licence-key or support-code parameters.
 - **Admin panel (`/admin`):** shows totals (users, Pro, Free, revenue, awaiting payments), filters payments and accounts, approves/rejects submitted payments, grants/revokes Pro, toggles admin role, and deletes accounts (their sessions and payments cascade). All endpoints under `/api/admin/*` require a logged-in `role = 'admin'`; the last-admin guard prevents removing the final admin, and admins cannot demote/delete themselves through the panel. The overview, approve, reject, plan, role and delete responses all come from the server; the client only displays them.
 - **Security notes:** the API validates `Origin`/`Host` on state-changing requests, limits JSON bodies to 32 KB, requires `Content-Type: application/json` for POSTs, sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and `Permissions-Policy`. State-changing actions return JSON errors with 4xx codes. The backend must run over HTTPS (via a tunnel or reverse proxy) before exposing it publicly; do not commit `server.py`, `protected/`, or `data/`.
@@ -175,6 +179,7 @@ Both backends implement the same model; only the storage and the admin auth diff
 - **Themes** — follows the operating system by default and updates live when the OS switches; the theme button overrides it and stores the choice under `folio.theme.v1`. A small inline script sets the theme before CSS paints, so dark mode never flashes light. CV paper stays white for print.
 - **Fenn** — the built-in fox assistant answers questions about templates, PDFs, privacy and accounts from a fixed local playbook. No network calls.
 - **Accounts** — optional free registration, login and logout. On the public site they run on Netlify Functions + Blobs, with Pro attached to the account; on the self-hosted server they run on SQLite with the same payment flow.
+- **Receipt** — Pro accounts can download a printable receipt for their one-time payment from the Pro panel (and right after activation).
 
 ## Saving a PDF
 
@@ -192,7 +197,7 @@ Both backends implement the same model; only the storage and the admin auth diff
 ## Privacy
 
 - **CV data stays in your browser:** CV fields, photo and backup data live in `localStorage` (`folio.cv.v1`, legacy `cvstudio.v1`). They are never uploaded to the server.
-- **Public site accounts:** name, email, salted `scrypt` password hash, plan, session records and payment references are stored in Netlify Blobs (`folio-users`, `folio-sessions`, `folio-payments`). No card number ever reaches the site — payment happens in Revolut or the user's own bank. Logging out deletes the session record. The CV itself is never uploaded.
+- **Public site accounts:** name, email, salted `scrypt` password hash, plan, session records and payment references are stored in Netlify Blobs (`folio-users`, `folio-sessions`, `folio-payments`). Payment details never include a card number — the transfer happens in Revolut or the buyer's bank. No card number ever reaches the site — payment happens in Revolut or the user's own bank. Logging out deletes the session record. The CV itself is never uploaded.
 - **Self-hosted accounts and payments:** name, email, password hash, plan, role, session token metadata and Revolut payment records are stored in `data/folio.db`. Logging out ends the session; deleting the account in `/admin` removes its sessions and payment rows too.
 - **No third-party trackers:** the site loads no external fonts, scripts, images or analytics. The only outbound link is the Revolut payment page, and only inside the paywall after a payment request is started.
 - **Per-browser CV storage:** clearing browser data removes your saved CV — export a backup first from the bottom of the editor. Your Folio account stays on the server, so Pro follows you across devices after logging in.

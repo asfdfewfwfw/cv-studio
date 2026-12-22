@@ -33,6 +33,12 @@ const OWNER_EMAILS = String(process.env.FOLIO_OWNER_EMAILS || '')
 
 const ADMIN_TOKEN = String(process.env.FOLIO_ADMIN_TOKEN || '').trim();
 
+/* Optional: set RESEND_API_KEY (and a verified FOLIO_MAIL_FROM) to mail the
+   buyer the moment Pro is approved. Without the key the flow still works -
+   the editor polls /api/auth/me and unlocks itself. */
+const RESEND_KEY = String(process.env.RESEND_API_KEY || '').trim();
+const MAIL_FROM = String(process.env.FOLIO_MAIL_FROM || 'Folio <onboarding@resend.dev>').trim();
+
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'cache-control': 'no-store'
@@ -200,6 +206,40 @@ async function grantPro(user, payment) {
   return next;
 }
 
+const adminUser = user => ({
+  ...publicUser(user),
+  payments: Array.isArray(user.payments) ? user.payments.length : 0,
+  planSource: user.planSource || ''
+});
+
+async function sendProMail(user, payment) {
+  if (!RESEND_KEY) return;
+  const amount = (payment && payment.amountLabel) || PRICE_LABEL;
+  const reference = (payment && payment.reference) || '';
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px;color:#101828">
+  <p style="letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:#8a6d3b;margin:0 0 18px">Folio</p>
+  <h1 style="font-size:22px;margin:0 0 12px">Pro is active</h1>
+  <p style="margin:0 0 14px;line-height:1.6">Hi ${String(user.name || '').split(/\s+/)[0] || 'there'} — your ${amount} payment${reference ? ` (${reference})` : ''} is confirmed. All ten templates, every accent colour and watermark-free PDFs are unlocked on <b>${user.email}</b>.</p>
+  <p style="margin:0 0 14px;line-height:1.6">One payment, lifetime access, nothing to renew.</p>
+  <p style="margin:0 0 22px"><a href="https://folio-cv-builder.netlify.app/app.html" style="display:inline-block;background:#c8a15a;color:#0d1b33;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Open the editor</a></p>
+  <p style="margin:0;font-size:13px;color:#667085;line-height:1.6">Keep this mail as your receipt: ${reference ? `reference <b>${reference}</b>, ` : ''}${amount}, paid once. Questions: support@folio.cv</p>
+</div>`;
+  try {
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${RESEND_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: MAIL_FROM,
+        to: user.email,
+        subject: 'Folio Pro is active',
+        html
+      })
+    });
+  } catch (err) {
+    /* A dead mail provider must never block an approval. */
+  }
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -221,7 +261,11 @@ export default async (req) => {
   if (path === '/api/auth/me' && req.method === 'GET') {
     const found = await currentUser(req);
     if (!found) return json({ error: 'Not signed in.' }, 401);
-    return json({ user: publicUser(found.user) });
+    let user = found.user;
+    if (OWNER_EMAILS.includes(user.email) && planOf(user) !== 'pro') {
+      user = await grantPro(user, null);
+    }
+    return json({ user: publicUser(user) });
   }
 
   if (path === '/api/auth/register' && req.method === 'POST') {
@@ -425,6 +469,54 @@ export default async (req) => {
     });
   }
 
+  if (path === '/api/admin/users' && req.method === 'GET') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const listed = await users().list({});
+    const keys = (listed.blobs || []).map(entry => entry.key).slice(0, 500);
+    const rows = await Promise.all(keys.map(key => users().get(key, { type: 'json' }).catch(() => null)));
+    return json({
+      ok: true,
+      users: rows
+        .filter(Boolean)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .map(adminUser)
+    });
+  }
+
+  if (path === '/api/admin/user' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const email = normalizeEmail(parsed.data.email);
+    if (!EMAIL_RE.test(email)) return json({ error: 'A valid account email is required.' }, 400);
+    const user = await users().get(email, { type: 'json' });
+    if (!user) return json({ error: 'No account with that email.' }, 404);
+
+    if (parsed.data.delete === true) {
+      const refs = Array.isArray(user.payments) ? user.payments : [];
+      await Promise.all(refs.map(ref => payments().delete(ref).catch(() => null)));
+      await users().delete(email);
+      return json({ ok: true, deleted: email });
+    }
+
+    if (parsed.data.plan === 'pro' || parsed.data.plan === 'free') {
+      const plan = parsed.data.plan;
+      const next = plan === 'pro'
+        ? { ...user, plan: 'pro', planStartedAt: nowIso(), planSource: 'admin' }
+        : { ...user, plan: 'free', planEndedAt: nowIso() };
+      await users().setJSON(email, next);
+      return json({ ok: true, user: adminUser(next) });
+    }
+
+    if (parsed.data.role === 'admin' || parsed.data.role === 'user') {
+      const next = { ...user, role: parsed.data.role };
+      await users().setJSON(email, next);
+      return json({ ok: true, user: adminUser(next) });
+    }
+
+    return json({ error: 'Nothing to change - send plan, role or delete.' }, 400);
+  }
+
   if (path === '/api/admin/approve' && req.method === 'POST') {
     if (!adminOk) return json({ error: 'Not authorised.' }, 403);
     const parsed = await readJson(req);
@@ -438,7 +530,8 @@ export default async (req) => {
     const now = nowIso();
     const updated = { ...payment, status: 'paid', paidAt: now, updatedAt: now };
     await payments().setJSON(reference, updated);
-    await grantPro(user, updated);
+    const upgraded = await grantPro(user, updated);
+    await sendProMail(upgraded, updated);
     return json({ ok: true, payment: publicPayment(updated) });
   }
 
