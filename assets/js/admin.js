@@ -655,6 +655,17 @@
   /* The approval mail is optional infrastructure, so the panel offers a
      one-click probe instead of making the admin approve a real payment to
      find out whether Resend is wired. */
+  /* The panel is token-gated, but a screenshot is not. Mask the inbox. */
+  function maskMail(address){
+    const value = String(address || '');
+    const at = value.indexOf('@');
+    if (at < 1) return value || 'the configured inbox';
+    const name = value.slice(0, at);
+    const domain = value.slice(at);
+    if (name.length <= 2) return name[0] + '***' + domain;
+    return name[0] + '***' + name[name.length - 1] + domain;
+  }
+
   els.mailTest.addEventListener('click', async () => {
     if (busy) return;
     busy = true;
@@ -665,7 +676,7 @@
     busy = false;
     els.mailTest.disabled = false;
     if (res.ok && res.data.mail && res.data.mail.sent){
-      els.mailResult.textContent = `Sent to ${res.data.to} from ${res.data.from}.`;
+      els.mailResult.textContent = `Sent to ${maskMail(res.data.to)} from ${res.data.from}.`;
       els.mailState.textContent = 'Provider: configured and delivering.';
       toast('Test mail sent.');
       return;

@@ -38,7 +38,7 @@ const ADMIN_TOKEN = String(process.env.FOLIO_ADMIN_TOKEN || '').trim();
    the editor polls /api/auth/me and unlocks itself. */
 const RESEND_KEY = String(process.env.RESEND_API_KEY || '').trim();
 const MAIL_FROM = String(process.env.FOLIO_MAIL_FROM || 'Folio <onboarding@resend.dev>').trim();
-const MAIL_TO = String(process.env.FOLIO_MAIL_TO || 'darkkn7ght281@gmail.com').trim();
+const MAIL_TO = String(process.env.FOLIO_MAIL_TO || '').trim();
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -225,7 +225,7 @@ async function sendProMail(user, payment) {
   <p style="margin:0 0 14px;line-height:1.6">Hi ${String(user.name || '').split(/\s+/)[0] || 'there'} — your ${amount} payment${reference ? ` (${reference})` : ''} is confirmed. All ten templates, every accent colour and watermark-free PDFs are unlocked on <b>${user.email}</b>.</p>
   <p style="margin:0 0 14px;line-height:1.6">One payment, lifetime access, nothing to renew.</p>
   <p style="margin:0 0 22px"><a href="https://folio-cv-builder.netlify.app/app.html" style="display:inline-block;background:#c8a15a;color:#0d1b33;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Open the editor</a></p>
-  <p style="margin:0;font-size:13px;color:#667085;line-height:1.6">Keep this mail as your receipt: ${reference ? `reference <b>${reference}</b>, ` : ''}${amount}, paid once. Questions: support@folio.cv</p>
+  <p style="margin:0;font-size:13px;color:#667085;line-height:1.6">Keep this mail as your receipt: ${reference ? `reference <b>${reference}</b>, ` : ''}${amount}, paid once. One payment, lifetime access — there is nothing to cancel.</p>
 </div>`;
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -487,7 +487,9 @@ export default async (req) => {
     const parsed = await readJson(req);
     if (parsed.error) return json({ error: parsed.error }, parsed.status);
     const to = normalizeEmail(parsed.data.to) || MAIL_TO;
-    if (!EMAIL_RE.test(to)) return json({ error: 'A valid email is required.' }, 400);
+    if (!EMAIL_RE.test(to)) {
+      return json({ error: 'No test inbox configured. Set FOLIO_MAIL_TO in Netlify, or send a "to" address in the request.' }, 400);
+    }
     const mail = await sendProMail({ email: to, name: 'Folio admin' }, { amountLabel: PRICE_LABEL, reference: 'REV-TEST0000' });
     return json({ ok: mail.sent, to, from: MAIL_FROM, mail }, mail.sent ? 200 : 502);
   }

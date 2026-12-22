@@ -1937,7 +1937,7 @@ let payPoll = null;
   <p class="note">One-time payment for Folio Pro. No subscription, no renewal, no further charges. This receipt covers lifetime access to all ten templates, every accent colour and watermark-free PDF exports on the account above.</p>
   <div class="foot">
     <span>Seller: Vince d · Revolut<br>IBAN <span class="mono">${pay.ibanPretty || pay.iban || '—'}</span></span>
-    <span style="text-align:right">Keep this receipt for your records.<br>Questions: support@folio.cv</span>
+    <span style="text-align:right">Keep this receipt for your records.<br>One payment — no subscription, no renewal.</span>
   </div>
 </div></body></html>`;
     const win = window.open('', '_blank');
