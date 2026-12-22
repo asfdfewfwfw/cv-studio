@@ -44,6 +44,7 @@
     iban: 'NL78REVO4930565251',
     link: 'https://revolut.me/vinced08'
   };
+  const STATIC_PRO_BUNDLE = 'assets/js/pro-static.js';
 
   const DEMO = {
     demo: true,
@@ -262,6 +263,7 @@
   const payModal = $('#payModal');
 
   let authUser = null;
+  let staticFree = false;
   let proBundle = null;
   let proBundlePromise = null;
   let authGeneration = 0;
@@ -276,7 +278,7 @@
   let payView = 'offer';
   let payState = { billing: null, checkout: null, currentPayment: null, completed: false, error: '' };
 
-  const isPro = () => !!(authUser && authUser.plan === 'pro');
+  const isPro = () => !!(staticFree || (authUser && authUser.plan === 'pro'));
   const isLocked = id => isProTemplate(id) && !isPro();
 
   /* ============================================================
@@ -1367,11 +1369,11 @@
       return Promise.resolve(proBundle);
     }
     const userId = authUser && authUser.id;
-    const stillValid = () => !!(isPro() && authUser && authUser.id === userId);
+    const stillValid = () => !!(staticFree || (isPro() && authUser && authUser.id === userId));
     let promise = null;
     promise = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/api/pro/bundle.js';
+      script.src = staticFree ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
       script.async = true;
       script.onload = () => {
         if (script.isConnected) script.remove();
@@ -1642,6 +1644,10 @@
   }
 
   function openPaywall(view){
+    if (staticFree){
+      toast('All Pro features are unlocked on this build.');
+      return;
+    }
     payState.error = '';
     payView = view || (isPro() ? 'manage' : 'offer');
     if (!authUser && payView !== 'offer') payView = 'offer';
@@ -2027,7 +2033,57 @@
   renderPreview();
   if (boot.changed) saveState();
 
+  async function backendAvailable(){
+    if (location.protocol === 'file:') return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
+      if (!res.ok) return false;
+      const data = await res.json().catch(() => null);
+      return !!(data && data.ok === true && data.service === 'folio');
+    } catch (err){
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function loadExternalScript(src){
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => {
+        if (script.isConnected) script.remove();
+        resolve(true);
+      };
+      script.onerror = () => {
+        if (script.isConnected) script.remove();
+        resolve(false);
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  async function detectStaticMode(){
+    const backendUp = await backendAvailable();
+    if (backendUp) return false;
+    const loaded = await loadExternalScript(STATIC_PRO_BUNDLE);
+    const validBundle = loaded && window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object';
+    if (validBundle) return true;
+    try { delete window.FolioProBundle; } catch (err){ window.FolioProBundle = undefined; }
+    return false;
+  }
+
   async function startSession(){
+    staticFree = await detectStaticMode();
+    if (staticFree){
+      await applyAuthUser(null);
+      renderEditor();
+      renderPreview();
+      return;
+    }
     const auth = window.FolioAuth;
     if (auth && auth.ready){
       try { await auth.ready; } catch (err){ /* auth refresh failed — stay on Free */ }

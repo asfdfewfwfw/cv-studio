@@ -2,9 +2,9 @@
 
 A CV builder that keeps your CV in your browser and enforces Pro on the server. Start free with three templates, watch your CV take shape live on a real A4 page, and download it as a PDF. Folio Pro unlocks all ten designs, every accent colour and watermark-free PDFs for one €9.99 payment via Revolut.
 
-Payments are approved by an admin, and Pro access is tied to a server-side Folio account. The Pro template bundle lives behind a login/plan check on the server and is never shipped in the public static site.
+Payments are approved by an admin, and Pro access is tied to a server-side Folio account. On the full server deployment the Pro template bundle lives behind a login/plan check (`protected/pro.js`, served only through `/api/pro/bundle.js`). Backend-less static builds (GitHub Pages, unzipped `Start Folio.bat` fallback) detect that no Folio server is reachable and unlock the local Pro mirror (`assets/js/pro-static.js`) so everything stays usable for free; the Python server blocks that mirror and enforces accounts/payments instead.
 
-**Live static preview (Free build only):** <https://asfdfewfwfw.github.io/cv-studio/> — GitHub Pages serves the public front end. Accounts, payments, admin approval and the Pro bundle need the Python backend described below; Pages cannot run it.
+**Live static build (all features unlocked, no backend):** <https://asfdfewfwfw.github.io/cv-studio/> — GitHub Pages serves the public front end. There is no Python process on Pages, so the editor detects static mode, loads the public Pro mirror and unlocks all 10 templates, every accent and watermark-free PDF locally in the browser. Accounts, Revolut payments, admin approval and server-enforced Pro need the Python backend described below.
 
 ![Folio — Your CV deserves better](assets/og-image.png)
 
@@ -20,6 +20,7 @@ python server.py
 Open <http://127.0.0.1:8781/>. The server serves the site, the JSON API and the gated Pro bundle from one process, storing accounts and payments in SQLite at `data/folio.db`.
 
 - **Admin account:** register in the normal auth modal with an email listed in `FOLIO_ADMIN_EMAILS` (default `b727vince@gmail.com`). The account becomes admin automatically on registration/login and can open `/admin` (also linked from the account menu).
+- **Owner account:** emails in `FOLIO_OWNER_EMAILS` (default `b727vince@gmail.com`) are automatically set to `plan = 'pro'` on registration/login/refresh — free Pro for the owner without touching payments.
 - **Windows launcher:** `Start Folio.bat` starts `server.py` and opens the local URL.
 - **Dev tip — auto-approve:** set `FOLIO_REVOLUT_AUTO_CONFIRM=1` before starting to let "I have paid — submit for approval" mark the payment paid and the user Pro immediately. Leave it off in production; a real admin approves each transfer in `/admin`.
 - **Reset data:** stop the server and delete `data/folio.db*` (and `data/`). Do not commit `data/`.
@@ -32,6 +33,7 @@ Environment variables:
 | `FOLIO_PORT` / `PORT` | `8781` | HTTP port. |
 | `FOLIO_DATA_DIR` | `./data` | SQLite database directory. |
 | `FOLIO_ADMIN_EMAILS` / `ADMIN_EMAILS` | `b727vince@gmail.com` | Comma-separated admin emails. Accounts with these emails get `role = 'admin'` on registration/login. |
+| `FOLIO_OWNER_EMAILS` | `b727vince@gmail.com` | Comma-separated owner emails that automatically get `plan = 'pro'` for free on registration/login/refresh. |
 | `FOLIO_COOKIE_SECURE` | off | Set `1` when served over HTTPS so the session cookie carries `Secure`. |
 | `FOLIO_TRUST_PROXY` | off | Set `1` behind cloudflared/nginx so client IPs come from `X-Forwarded-For` for rate limits. |
 | `FOLIO_REVOLUT_LINK` | `https://revolut.me/vinced08` | Revolut payment-page link. |
@@ -49,10 +51,11 @@ Environment variables:
 | `themas.html` / `prijzen.html` | English redirect stubs for old Dutch URLs. |
 | `server.py` | Python stdlib backend: static server + JSON API + SQLite + gated Pro bundle. **Never publish this file.** |
 | `protected/pro.js` | Private Pro template bundle, served only at `/api/pro/bundle.js` to signed-in Pro accounts. **Never publish this file.** |
+| `assets/js/pro-static.js` | Public static mirror of the Pro bundle, used only when no Folio backend is reachable (GitHub Pages/static zip). The Python server blocks this path with 404. |
 
 All pages share `assets/css/site.css` (tokens, marketing, auth modal, Fenn chat), `assets/css/app.css` (editor shell, three free templates, paywall, print rules, dark mode) and `assets/js/site.js` (sprite, theme, nav, auth, revoke/refresh, Fenn). The editor adds `assets/js/app.js`; the admin panel adds `assets/js/admin.js` and `assets/css/admin.css`.
 
-The seven Pro template styles live in `assets/css/app.css` (class names `cv-modern`, `cv-bold`, etc.); their HTML generators live in `protected/pro.js` and are fetched at runtime as `/api/pro/bundle.js` only when the server says `plan === 'pro'`.
+The seven Pro template styles live in `assets/css/app.css` (class names `cv-modern`, `cv-bold`, etc.); in server mode their HTML generators live in `protected/pro.js` and are fetched at runtime as `/api/pro/bundle.js` only when the server says `plan === 'pro'`. In static mode (no `/api/health`) `assets/js/app.js` loads the public mirror `assets/js/pro-static.js` instead.
 
 ## Templates
 
@@ -148,9 +151,9 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 
 ## Deploying
 
-### Static (Free-only) — GitHub Pages
+### Static (all features unlocked) — GitHub Pages
 
-The public repository's `main` branch publishes `index.html`, `app.html`, `templates.html`, `pricing.html`, marketing assets and the free editor code to <https://asfdfewfwfw.github.io/cv-studio/>. On Pages, only the Free tier works: there is no Python process, so registration/login, `/api/*`, `/admin` and the Pro bundle are unavailable and Pro templates stay locked. `server.py`, `protected/` and `data/` are ignored by `.gitignore` and must never be pushed to the public repo or Pages output.
+The public repository's `main` branch publishes `index.html`, `app.html`, `templates.html`, `pricing.html`, marketing assets, the editor code and `assets/js/pro-static.js` to <https://asfdfewfwfw.github.io/cv-studio/>. There is no Python process on Pages, so registration/login, `/api/*`, `/admin` and server-side payments do not run there. Instead `assets/js/app.js` probes `/api/health`, sees no Folio backend, sets static mode and unlocks all 10 templates, every accent + custom colour and watermark-free PDFs locally for free. `server.py`, `protected/` and `data/` stay ignored by `.gitignore` and must never be pushed to the public repo or Pages output; the Python server blocks `assets/js/pro-static.js` and enforces the paid Pro flow.
 
 ### Full app (accounts, payments, admin, Pro) — private server
 
@@ -180,6 +183,7 @@ cv-studio/
 │   ├── css/admin.css              Admin panel styles
 │   ├── js/site.js                 Shared layer: sprite, nav, theme, auth, Fenn, toasts
 │   ├── js/app.js                  Editor, preview, backups, paywall and Pro bundle loader
+│   ├── js/pro-static.js           Public Pro mirror for backend-less static mode (blocked by server.py)
 │   ├── js/admin.js                Admin panel logic (overview, payments, users)
 │   ├── favicon.svg                Gold fox mark on navy
 │   └── og-image.png               1200×630 social preview
@@ -191,7 +195,7 @@ No third-party dependencies, no build tool. Marketing pages load `app.css` then 
 
 ## Customising
 
-- **Prices, Revolut details, admin emails, session TTL:** constants and env vars at the top of `server.py` (`PRO_PRICE_CENTS`, `REVOLUT_IBAN`, `REVOLUT_HOLDER`, `REVOLUT_LINK`, `SESSION_TTL`, `FOLIO_ADMIN_EMAILS`). Display fallbacks live in `assets/js/app.js` (`PRO_PRICE`, `PRO_REGULAR`, `PRO_DISCOUNT`, `REVOLUT_FALLBACK`) and shared copy in `assets/js/site.js`.
+- **Prices, Revolut details, admin/owner emails, session TTL:** constants and env vars at the top of `server.py` (`PRO_PRICE_CENTS`, `REVOLUT_IBAN`, `REVOLUT_HOLDER`, `REVOLUT_LINK`, `SESSION_TTL`, `FOLIO_ADMIN_EMAILS`, `FOLIO_OWNER_EMAILS`). Display fallbacks live in `assets/js/app.js` (`PRO_PRICE`, `PRO_REGULAR`, `PRO_DISCOUNT`, `REVOLUT_FALLBACK`) and shared copy in `assets/js/site.js`.
 - **Templates (free):** `premiumTemplate`, `editorialTemplate`, `atsTemplate` in `assets/js/app.js`; CSS under the `CV-TEMPLATES` banners in `assets/css/app.css`.
 - **Templates (Pro):** `protected/pro.js` exports `window.FolioProBundle = { templates }` keyed `modern`, `bold`, `minimal`, `elegant`, `tech`, `executive`, `creative`. Each function receives `{ state, esc, has, lines, period, initials, LEVELS, contactItems, jobsHTML, educationHTML, certsHTML, slugify }` and returns HTML. Add a template by extending `TEMPLATE_META` in `app.js`, writing its generator in `pro.js` and adding CSS in `app.css`.
 - **Accounts & auth:** server endpoints in `server.py` (`/api/auth/*`); client calls in `assets/js/site.js` (`window.FolioAuth` with `currentUser`, `refresh`, `register`, `login`, `logout`, `open`, `close`, `ready`).
