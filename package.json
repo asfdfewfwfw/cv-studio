@@ -1,0 +1,10 @@
+{
+  "name": "folio-cv-builder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folio CV builder — static site plus Netlify Functions account backend",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

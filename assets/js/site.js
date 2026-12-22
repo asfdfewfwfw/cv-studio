@@ -223,7 +223,7 @@
     const base = document.title;
     const lines = [
       'Folio — Your CV deserves better',
-      'Pro is 66% off — launch price ends soon',
+      'All 10 templates, free — no card needed',
       'Get shortlisted with Folio'
     ];
     let hiddenTimer = null;
@@ -344,6 +344,7 @@
      accounts: everything is unlocked locally. Probe once and hide auth UI
      instead of letting the register form hit a missing /api and fail. */
   const staticSite = { checked: false, value: false, promise: null };
+  let freeSite = false;
 
   function applyStaticMode(){
     html.dataset.mode = 'static';
@@ -372,7 +373,9 @@
           signal: controller.signal
         });
         const type = res.headers.get('content-type') || '';
+        const data = type.includes('application/json') ? await res.json().catch(() => null) : null;
         staticSite.value = !(res.ok && type.includes('application/json'));
+        if (!staticSite.value) freeSite = !!(data && data.free === true);
       } catch (err){
         staticSite.value = true;
       } finally {
@@ -510,6 +513,7 @@
         return;
       }
       const proActive = user.plan === 'pro';
+      const planLabel = freeSite ? 'All features unlocked' : proActive ? 'Folio Pro — active' : 'Free plan';
       slot.innerHTML = `<div class="fx-account">
         <button type="button" class="fx-account-btn" data-account-toggle aria-haspopup="true" aria-expanded="false" title="Account menu">
           <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
@@ -521,9 +525,9 @@
             <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
             <span><b>${esc(user.name)}</b><small>${esc(user.email)}</small></span>
           </div>
-          <span class="fx-account-plan${proActive ? ' is-pro' : ''}">${icon(proActive ? 'crown' : 'user')}${proActive ? 'Folio Pro — active' : 'Free plan'}</span>
+          <span class="fx-account-plan${proActive || freeSite ? ' is-pro' : ''}">${icon(freeSite || proActive ? 'crown' : 'user')}${planLabel}</span>
           <a href="app.html">${icon('file')}Open editor</a>
-          <a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Upgrade to Pro'}</a>
+          ${freeSite ? '' : `<a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Upgrade to Pro'}</a>`}
           ${user.role === 'admin' ? `<a href="admin.html">${icon('shield')}Admin panel</a>` : ''}
           <a href="pricing.html">${icon('layers')}Plans &amp; pricing</a>
           <button type="button" data-auth-logout>${icon('logout')}Log out</button>
@@ -565,8 +569,8 @@
           <div class="fx-auth-mascot">${fenn('fenn-lg')}</div>
           <h3>Meet Fenn,<br>your unfair advantage.</h3>
           <ul>
-            <li>${icon('check')}Sign in on any device — Pro follows your account</li>
-            <li>${icon('check')}3 free templates + all 10 with Pro</li>
+            <li>${icon('check')}Sign in on any device — your name follows you</li>
+            <li>${icon('check')}All 10 templates, every accent, no payment</li>
             <li>${icon('check')}Your CV stays in this browser — never uploaded</li>
           </ul>
           <blockquote>&ldquo;Made my account, rebuilt my CV in 12 minutes, had an interview invite by Friday.&rdquo;<cite>— Noor, product designer</cite></blockquote>
@@ -577,7 +581,7 @@
             <button type="button" role="tab" data-auth-tab="register">Create account</button>
           </div>
           <h2 id="fxAuthTitle">Welcome back</h2>
-          <p class="fx-auth-sub" id="fxAuthSub">Log in to manage your Pro plan and unlock all templates.</p>
+          <p class="fx-auth-sub" id="fxAuthSub">Log in to keep your name on every device. Every feature is free either way.</p>
           <form id="fxAuthForm" novalidate>
             <div class="fx-field" id="fxNameField" hidden>
               <label for="fxAuthName">Full name</label>
@@ -675,8 +679,8 @@
     $('#fxPassHint').hidden = !register;
     $('#fxAuthTitle').textContent = register ? 'Create your account' : 'Welcome back';
     $('#fxAuthSub').textContent = register
-      ? 'One account keeps Pro unlocked wherever you sign in.'
-      : 'Log in to manage your Pro plan and unlock all templates.';
+      ? 'One account keeps your name on every device. No payment, ever.'
+      : 'Log in to your free Folio account.';
     $('#fxAuthSubmit').textContent = register ? 'Create free account' : 'Log in';
     $('#fxAuthFoot').innerHTML = register
       ? `Already have an account? <button type="button" class="fx-link" data-auth-switch="login">Log in</button>`
@@ -701,7 +705,7 @@
 
   function openAuth(mode){
     if (isStaticSite()){
-      toast('This build has no accounts — Pro is already unlocked.', 'info');
+      toast('This build has no accounts — every feature is already unlocked.', 'info');
       return;
     }
     if (!authModal) buildAuthModal();
@@ -744,52 +748,52 @@
     {
       id: 'code',
       keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
-      reply: 'Folio does not use license keys or promo codes. Sign in, open the editor and click Upgrade to Pro, then pay \u20ac9.99 through Revolut with your reference. Once an admin verifies the payment, Pro is switched on for your account.'
+      reply: 'No codes or keys needed \u2014 every feature is already unlocked. Open the editor and start writing.'
     },
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'Pro is a one-time payment, so there is nothing to renew. If something is wrong, email support@folio.cv within 14 days with your payment reference. A pending Revolut payment can be cancelled in the upgrade window before you pay.'
+      reply: 'There is nothing to pay, so there is nothing to refund. Every template, accent colour and watermark-free PDF is free for everyone.'
     },
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'Pro is one payment of \u20ac9.99. Create a free account or log in, open the editor, click Upgrade to Pro and continue to Revolut payment. Pay \u20ac9.99 through the Revolut link or to the IBAN with the reference shown, then click "I have paid \u2014 submit for approval". An admin verifies it and Pro unlocks on your account \u2014 usually within one business day.'
+      reply: 'There is no payment step. Folio is free \u2014 no card, no checkout, no subscription, nothing to cancel.'
     },
     {
       id: 'price',
       keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
-      reply: 'Free to start \u2014 no card needed. Pro is \u20ac9.99 as a one-time payment (launch price, 66% off the regular \u20ac29). No subscription, no renewals. You keep whatever you build, even if you never upgrade.'
+      reply: 'Free. All 10 templates, every accent colour and clean PDF exports, with no card, no trial clock and no subscription.'
     },
     {
       id: 'pro',
       keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
-      reply: 'Folio Pro unlocks all 10 templates, every accent colour and clean PDF exports without the footer watermark. One payment of \u20ac9.99, tied to your Folio account \u2014 sign in on any device and it follows you.'
+      reply: 'There is no Pro tier anymore. Everything it used to unlock \u2014 all 10 templates, every accent colour and watermark-free PDFs \u2014 is free for everyone, signed in or not.'
     },
     {
       id: 'free',
       keys: ['free', 'trial', 'cost nothing', 'start'],
-      reply: 'The free plan includes the full editor, live A4 preview, JSON backups, the default gold accent and 3 templates: Premium, Editorial and ATS. You can download PDFs for free \u2014 they carry a small footer watermark until you go Pro.'
+      reply: 'Everything is free: the full editor, live A4 preview, all 10 templates, every accent colour, JSON backups and PDF downloads without a watermark.'
     },
     {
       id: 'templates',
       keys: ['template', 'theme', 'design', 'layout', 'ats', 'modern', 'bold', 'minimal', 'elegant', 'tech', 'executive', 'creative', 'editorial', 'premium'],
-      reply: 'There are 10 templates: 3 free (Premium, Editorial, ATS) and 7 Pro (Modern, Bold, Minimal, Elegant, Tech, Executive, Creative). They all use the same CV data, fit A4 and switch instantly. See previews on the Templates page.'
+      reply: 'There are 10 templates \u2014 Premium, Editorial, ATS, Modern, Bold, Minimal, Elegant, Tech, Executive and Creative. All free, all A4, all using the same CV data, switching instantly. See previews on the Templates page.'
     },
     {
       id: 'pdf',
       keys: ['pdf', 'download', 'print', 'export', 'a4', 'save', 'paper'],
-      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Pro removes the watermark and prints a clean page.'
+      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. The export carries no watermark.'
     },
     {
       id: 'privacy',
       keys: ['privacy', 'private', 'data', 'safe', 'secure', 'stored', 'store', 'gdpr', 'track', 'tracking', 'server'],
-      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded to the server. Your account email, password hash and Pro status are stored on the Folio server so Pro follows you across devices. Export a backup before clearing browser data.'
+      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. A free account stores only your name, email and a salted password hash so your name follows you across devices. Export a backup before clearing browser data.'
     },
     {
       id: 'account',
       keys: ['account', 'login', 'log in', 'sign in', 'register', 'sign up', 'signup', 'password', 'forgot'],
-      reply: 'Click Log in in the header to create a free account or sign in. Accounts live on the Folio server \u2014 passwords are stored as salted PBKDF2 hashes and sessions use an HttpOnly cookie. Your CV stays in this browser; Pro is tied to your account.'
+      reply: 'Click Log in in the header to create a free account or sign in. Passwords are stored as salted scrypt hashes and sessions use an HttpOnly cookie. Your CV stays in this browser; the account only keeps your name on other devices.'
     },
     {
       id: 'dark',
@@ -986,65 +990,6 @@
     }, 120);
   }
 
-  /* Launch offer window: one absolute deadline, no rolling reset.
-     Keep in sync with server.py (FOLIO_OFFER_ENDS_AT) so the price shown
-     and the amount charged always agree. */
-  const OFFER_ENDS_AT = '2027-01-15T22:59:59Z';
-  const OFFER_END_MS = Date.parse(OFFER_ENDS_AT);
-
-  function offerEnded(){
-    return !Number.isFinite(OFFER_END_MS) || Date.now() >= OFFER_END_MS;
-  }
-
-  function applyOfferState(){
-    const ended = offerEnded();
-    if (html.dataset.offer === (ended ? 'ended' : 'live')) return;
-    html.dataset.offer = ended ? 'ended' : 'live';
-    $$('[data-offer-live]').forEach(el => { el.hidden = ended; });
-    $$('[data-offer-ended]').forEach(el => { el.hidden = !ended; });
-    $$('[data-price-launch]').forEach(el => { el.hidden = ended; });
-    $$('[data-price-regular]').forEach(el => { el.hidden = !ended; });
-    $$('[data-price-note]').forEach(el => {
-      el.textContent = ended
-        ? 'One-time payment. Unlocked on your account.'
-        : 'One-time launch price. Unlocked on your account.';
-    });
-    $$('[data-offer-label]').forEach(el => {
-      el.textContent = ended ? 'Regular price' : 'Launch offer';
-    });
-    $$('[data-countdown]').forEach(el => {
-      if (ended) el.textContent = 'ended';
-      el.setAttribute('aria-label', ended ? 'Launch offer ended' : 'Launch offer time remaining');
-    });
-  }
-
-  function initCountdowns(){
-    const els = $$('[data-countdown]');
-    applyOfferState();
-    if (!els.length || offerEnded()) return;
-    const pad = n => String(n).padStart(2, '0');
-    let timer = 0;
-    const tick = () => {
-      const diff = Math.max(0, OFFER_END_MS - Date.now());
-      if (diff === 0){
-        if (timer) { clearInterval(timer); timer = 0; }
-        applyOfferState();
-        return;
-      }
-      const total = Math.floor(diff / 1000);
-      const days = Math.floor(total / 86400);
-      const h = Math.floor((total % 86400) / 3600);
-      const m = Math.floor((total % 3600) / 60);
-      const s = total % 60;
-      const text = days > 0
-        ? `${days}d ${pad(h)}:${pad(m)}:${pad(s)}`
-        : `${pad(h)}:${pad(m)}:${pad(s)}`;
-      els.forEach(el => { el.textContent = text; });
-    };
-    tick();
-    timer = setInterval(tick, 1000);
-  }
-
   /* ============================================================
      9. FORMS, SOCIAL PROOF, MISC
      ============================================================ */
@@ -1062,11 +1007,11 @@
   }
 
   const SOCIAL_PROOF = [
-    { name: 'Lotte', city: 'Amsterdam', action: 'just unlocked Pro', time: '2 min ago', tone: 'crown' },
+    { name: 'Lotte', city: 'Amsterdam', action: 'exported a clean PDF', time: '2 min ago', tone: 'crown' },
     { name: 'Daniel', city: 'London', action: 'exported a clean PDF', time: '5 min ago', tone: 'check' },
     { name: 'Sofia', city: 'Berlin', action: 'switched to the Bold template', time: '8 min ago', tone: 'sparkles' },
     { name: 'Milan', city: 'Dublin', action: 'started a new CV', time: 'just now', tone: 'file' },
-    { name: 'Aya', city: 'New York', action: 'unlocked Pro', time: '11 min ago', tone: 'crown' }
+    { name: 'Aya', city: 'New York', action: 'tried the Creative template', time: '11 min ago', tone: 'crown' }
   ];
 
   function initSocialProof(){
@@ -1182,7 +1127,6 @@
   initNav();
   buildChat();
   initReveal();
-  initCountdowns();
   initForms();
   initSocialProof();
   initSmoothAnchors();

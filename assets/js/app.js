@@ -264,6 +264,7 @@
 
   let authUser = null;
   let staticFree = false;
+  let serverFree = false;
   let proBundle = null;
   let proBundlePromise = null;
   let authGeneration = 0;
@@ -278,7 +279,7 @@
   let payView = 'offer';
   let payState = { billing: null, checkout: null, currentPayment: null, completed: false, error: '' };
 
-  const isPro = () => !!(staticFree || (authUser && authUser.plan === 'pro'));
+  const isPro = () => !!(staticFree || serverFree || (authUser && authUser.plan === 'pro'));
   const isLocked = id => isProTemplate(id) && !isPro();
 
   /* ============================================================
@@ -355,15 +356,17 @@
           const locked = t.tier === 'pro' && !proActive;
           return `<button type="button" class="tpl${on ? ' active' : ''}${locked ? ' locked' : ''}" data-template="${t.id}" aria-pressed="${on}"${locked ? ' data-locked="1"' : ''}>
             <span class="tpl-mini ${t.id}">
-              ${t.tier === 'pro' ? `<span class="tpl-badge">${locked ? ICONS.lock + 'Pro' : 'Pro'}</span>` : ''}
+              ${t.tier === 'pro' ? `<span class="tpl-badge">${serverFree || staticFree ? 'Free' : (locked ? ICONS.lock + 'Pro' : 'Pro')}</span>` : ''}
             </span>
             <b>${t.name}</b><small>${t.sub}</small>
           </button>`;
         }).join('')}
       </div>
-      <p class="design-note">${proActive
-        ? 'Pro active — all 10 templates and every accent are unlocked.'
-        : '3 templates and the gold accent are free. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 templates and every accent with Pro</button>'}</p>
+      <p class="design-note">${serverFree || staticFree
+        ? 'All 10 templates and every accent are free — no payment, no watermark.'
+        : proActive
+          ? 'Pro active — all 10 templates and every accent are unlocked.'
+          : '3 templates and the gold accent are free. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 templates and every accent with Pro</button>'}</p>
 
       <div class="accent-row">
         <span class="lbl">Accent</span>
@@ -563,8 +566,10 @@
           <span class="foot-sep" aria-hidden="true">·</span>
           <button type="button" class="foot-danger" data-action="reset-all">Clear all</button>
         </div>
-        <p>Your CV stays in this browser. Only your account email and plan are stored on the Folio server.<br>
-        <a href="pricing.html">Folio Pro — one payment, tied to your account</a></p>
+        <p>Your CV stays in this browser.${serverFree || staticFree
+          ? ' An optional account keeps your name on other devices; the CV itself is never uploaded.'
+          : ' Only your account email and plan are stored on the Folio server.'}<br>
+        <a href="pricing.html">${serverFree || staticFree ? 'Free for everyone — see what is included' : 'Folio Pro — one payment, tied to your account'}</a></p>
       </div>
     `;
 
@@ -1247,14 +1252,16 @@
     document.body.classList.toggle('is-pro', on);
     const btn = $('#upgradeBtn');
     const label = $('#upgradeLabel');
+    const freeMode = serverFree || staticFree;
     if (btn && label){
+      btn.hidden = freeMode;
       btn.classList.toggle('is-pro', on);
-      label.textContent = on ? 'Pro active' : 'Upgrade to Pro';
+      label.textContent = freeMode ? 'All features free' : on ? 'Pro active' : 'Upgrade to Pro';
       btn.title = on ? 'Manage Pro' : 'Unlock Pro';
     }
     const pill = $('#planPill');
     if (pill){
-      pill.textContent = on ? 'Pro · no watermark' : 'Free · watermark';
+      pill.textContent = serverFree ? 'All features · free' : on ? 'Pro · no watermark' : 'Free · watermark';
       pill.classList.toggle('pro', on);
     }
   }
@@ -1369,11 +1376,11 @@
       return Promise.resolve(proBundle);
     }
     const userId = authUser && authUser.id;
-    const stillValid = () => !!(staticFree || (isPro() && authUser && authUser.id === userId));
+    const stillValid = () => !!(staticFree || serverFree || (isPro() && authUser && authUser.id === userId));
     let promise = null;
     promise = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = staticFree ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
+      script.src = (staticFree || serverFree) ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
       script.async = true;
       script.onload = () => {
         if (script.isConnected) script.remove();
@@ -1646,8 +1653,8 @@
   }
 
   function openPaywall(view){
-    if (staticFree){
-      toast('All Pro features are unlocked on this build.');
+    if (staticFree || serverFree){
+      toast('Everything is free on this site — no payment needed.');
       return;
     }
     payState.error = '';
@@ -1894,7 +1901,9 @@
     if (note){
       if (isPro()){
         note.classList.add('is-pro');
-        note.innerHTML = 'Pro active — your PDF prints without a watermark.';
+        note.innerHTML = (serverFree || staticFree)
+          ? 'Your PDF prints without a watermark.'
+          : 'Pro active — your PDF prints without a watermark.';
       } else {
         note.classList.remove('is-pro');
         note.innerHTML = 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Upgrade to Pro for a clean PDF</button>.';
@@ -2035,17 +2044,17 @@
   renderPreview();
   if (boot.changed) saveState();
 
-  async function backendAvailable(){
-    if (location.protocol === 'file:') return false;
+  async function backendHealth(){
+    if (location.protocol === 'file:') return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     try {
       const res = await fetch('/api/health', { cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
-      if (!res.ok) return false;
+      if (!res.ok) return null;
       const data = await res.json().catch(() => null);
-      return !!(data && data.ok === true && data.service === 'folio');
+      return data && data.ok === true && data.service === 'folio' ? data : null;
     } catch (err){
-      return false;
+      return null;
     } finally {
       clearTimeout(timer);
     }
@@ -2069,8 +2078,16 @@
   }
 
   async function detectStaticMode(){
-    const backendUp = await backendAvailable();
-    if (backendUp) return false;
+    const health = await backendHealth();
+    if (health){
+      if (health.free === true){
+        const loaded = await loadExternalScript(STATIC_PRO_BUNDLE);
+        const validBundle = loaded && window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object';
+        serverFree = !!validBundle;
+        if (serverFree) document.documentElement.dataset.free = '1';
+      }
+      return false;
+    }
     const loaded = await loadExternalScript(STATIC_PRO_BUNDLE);
     const validBundle = loaded && window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object';
     if (validBundle) return true;
@@ -2085,6 +2102,13 @@
       renderEditor();
       renderPreview();
       return;
+    }
+    if (serverFree){
+      /* The first paint happened before /api/health answered, so redraw the
+         template list now that every feature is known to be free. */
+      syncProUI();
+      renderEditor();
+      renderPreview();
     }
     const auth = window.FolioAuth;
     if (auth && auth.ready){
