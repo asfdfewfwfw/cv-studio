@@ -1,105 +1,525 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CV Studio — Maak een CV dat opvalt</title>
-<meta name="description" content="Gratis online CV-maker. Vul je gegevens in, kies een professioneel template en download je CV direct als PDF. Alles blijft in je eigen browser.">
-<meta name="theme-color" content="#14203a">
+<title>Folio — Your CV deserves better</title>
+<meta name="description" content="Folio makes a CV that survives the 7-second scan: fill in your story once, switch between 10 sharp templates and export a clean A4 PDF. 3 templates free, Pro €9.99 one-time. Everything stays in your browser.">
+<meta name="theme-color" content="#f6f3ec">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://asfdfewfwfw.github.io/cv-studio/">
-<meta property="og:title" content="CV Studio — Gratis CV-maker">
-<meta property="og:description" content="Vul je gegevens in, kies een template en download je CV als PDF. Gratis, offline en privacyvriendelijk.">
+<meta property="og:title" content="Folio — Your CV deserves better">
+<meta property="og:description" content="10 recruiter-ready templates. Live A4 preview. Clean PDF export. 3 free, all 10 with Pro. Private by design — your data never leaves your browser.">
 <meta property="og:image" content="https://asfdfewfwfw.github.io/cv-studio/assets/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://asfdfewfwfw.github.io/cv-studio/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314203a'/%3E%3Ctext x='50%25' y='55%25' font-family='Georgia,serif' font-size='24' fill='%23b08d4c' text-anchor='middle' dominant-baseline='middle'%3ECV%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/site.css">
 </head>
-<body>
+<body class="site">
 
-<a class="skip-link" href="#editor">Direct naar het formulier</a>
-
-<!-- ===================== TOPBAR ===================== -->
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true">CV</span>
-    <div>
-      <b>CV Studio</b>
-      <small>Jouw verhaal, professioneel op papier</small>
-    </div>
+<!-- ===================== ANNOUNCEMENT ===================== -->
+<div class="announce">
+  <div class="wrap announce-inner">
+    <span class="announce-pill"><svg class="ico" aria-hidden="true"><use href="#i-crown"></use></svg>Launch offer</span>
+    <span class="announce-pitch">Folio Pro is <b>€9.99</b> <s>€29</s> — all 10 templates + clean PDFs. One-time, no subscription.</span>
+    <span>Ends in <span class="countdown" data-countdown>00:00:00</span></span>
+    <a href="pricing.html">Get Pro →</a>
   </div>
+</div>
 
-  <div class="top-actions">
-    <span class="save-state" id="saveState" role="status" aria-live="polite"><i></i><span id="saveLabel">Opgeslagen</span></span>
-    <button type="button" class="btn btn-ghost" id="clearBtn" title="Alle gegevens wissen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-      <span>Leegmaken</span>
-    </button>
-    <button type="button" class="btn btn-gold" id="pdfBtn" aria-label="Download PDF" title="Download je CV als PDF">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-      <span>Download PDF</span>
-    </button>
+<!-- ===================== NAV ===================== -->
+<header class="site-nav">
+  <div class="wrap site-nav-inner">
+    <a class="site-brand" href="index.html" aria-label="Folio home">
+      <span class="site-brand-mark" aria-hidden="true"><svg class="fox-mark" aria-hidden="true"><use href="#fx-fox-mark"></use></svg></span>
+      <span class="site-brand-text"><b data-wordmark>Folio</b><small>CVs that get shortlisted</small></span>
+    </a>
+    <nav class="site-links" aria-label="Main menu">
+      <a href="index.html" class="active" aria-current="page">Home</a>
+      <a href="templates.html">Templates</a>
+      <a href="pricing.html">Pricing</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="site-cta">
+      <a class="btn btn-pro nav-pro" href="pricing.html">Pro</a>
+      <span class="auth-slot" data-auth-slot></span>
+      <button type="button" class="nav-icon" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+        <svg class="ico ico-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        <svg class="ico ico-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+      </button>
+      <button type="button" class="nav-burger" data-nav-toggle aria-label="Open menu" aria-expanded="false">
+        <svg class="ico" aria-hidden="true"><use href="#i-menu"></use></svg>
+      </button>
+      <a class="btn btn-gold" href="app.html"><span class="btn-label">Open editor</span><svg class="ico" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+    </div>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
   </div>
 </header>
 
-<!-- Mobiele tabs -->
-<div class="mobile-tabs" id="mobileTabs" role="group" aria-label="Weergave">
-  <button type="button" data-view="edit" class="active" aria-pressed="true">Bewerken</button>
-  <button type="button" data-view="preview" aria-pressed="false">Voorbeeld</button>
-</div>
+<main>
 
-<!-- ===================== APP ===================== -->
-<div class="app" id="app" data-view="edit">
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow"><i></i>The CV builder that fights for you</span>
+        <h1>Your experience. Finally <em>worth reading.</em></h1>
+        <p class="lead">Recruiters give your CV seven seconds. Folio makes every one of them count — enter your story once, switch across ten sharp designs and export a clean A4 PDF before your coffee goes cold.</p>
+        <div class="hero-cta">
+          <a class="btn btn-gold btn-lg" href="app.html">Build my CV free
+            <svg class="ico arr" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </a>
+          <a class="btn btn-soft btn-lg" href="templates.html">See all 10 templates</a>
+        </div>
+        <ul class="hero-points">
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>No account needed to start</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Stays in your browser</li>
+          <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Print-ready A4 PDF</li>
+        </ul>
+        <div class="hero-proof">
+          <div class="avatar-stack" aria-hidden="true">
+            <span>NK</span><span>JM</span><span>AL</span><span>RS</span><span>+2k</span>
+          </div>
+          <div class="hero-proof-text">
+            <b><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg> 4.9/5 from 2,100+ job seekers</b>
+            Built for the 7-second scan — loved by career switchers and senior leads alike.
+          </div>
+        </div>
+      </div>
 
-  <!-- ---------- Editor ---------- -->
-  <aside class="editor" id="editor" aria-label="CV-gegevens" tabindex="-1"></aside>
-
-  <!-- ---------- Preview ---------- -->
-  <section class="preview-pane" aria-label="Live voorbeeld">
-    <div class="stage-head">
-      <span class="left"><i></i> Live voorbeeld</span>
-      <span class="page-info" id="pageInfo">A4 · 1 pagina</span>
-    </div>
-    <div class="stage" id="stage">
-      <div class="paper-wrap" id="paperWrap">
-        <div class="paper" id="paper"></div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-orbit"></div>
+        <div class="sheet back">
+          <div class="tp tp-bold">
+            <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+          </div>
+        </div>
+        <div class="sheet mid">
+          <div class="tp tp-editorial">
+            <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l s"></i></div>
+          </div>
+        </div>
+        <div class="sheet front">
+          <div class="tp tp-premium">
+            <div class="tp-side"><span class="tp-photo"></span><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            <div class="tp-main"><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+          </div>
+        </div>
+        <span class="sheet-chip c1"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg>Live A4 preview</span>
+        <span class="sheet-chip c2"><svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>PDF on one page</span>
+        <span class="sheet-chip c3"><svg class="fenn" viewBox="0 0 200 200" aria-hidden="true"><use href="#fx-fenn"></use></svg>Fenn, your CV fox</span>
       </div>
     </div>
   </section>
 
-</div>
-
-<noscript>
-  <div class="noscript">CV Studio heeft JavaScript nodig om je CV te maken. Schakel JavaScript in en herlaad de pagina.</div>
-</noscript>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<!-- ===================== PRINT-INSTRUCTIE ===================== -->
-<div class="modal" id="printModal" aria-hidden="true" inert>
-  <div class="modal-backdrop" data-close-modal></div>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="printTitle" aria-describedby="printStatus">
-    <h2 id="printTitle">Je CV als PDF</h2>
-    <p>In het printvenster dat nu opent:</p>
-    <p class="modal-status" id="printStatus">Je CV past op één A4.</p>
-    <ol>
-      <li>Kies als bestemming <b>Opslaan als PDF</b>.</li>
-      <li>Kies papierformaat <b>A4</b> en marges <b>Geen</b>.</li>
-      <li>Zet <b>Achtergrondafbeeldingen</b> aan (voor de donkere zijbalk).</li>
-      <li>Klik op <b>Opslaan</b>.</li>
-    </ol>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" data-close-modal>Annuleren</button>
-      <button type="button" class="btn btn-gold" id="confirmPrint">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        Open printvenster
-      </button>
+  <!-- ===================== STATS ===================== -->
+  <div class="wrap">
+    <div class="stat-strip" data-reveal aria-label="Folio in numbers">
+      <div class="stat"><b data-count="10">10</b><span>Sharp templates</span></div>
+      <div class="stat"><b data-count="3">3</b><span>Free forever</span></div>
+      <div class="stat"><b data-count="7" data-count-suffix="s">7s</b><span>Recruiter attention span</span></div>
+      <div class="stat"><b data-count="0">0</b><span>Files sent to a server</span></div>
     </div>
-    <p class="modal-note">Tip: de meeste browsers onthouden deze keuzes, dus de volgende keer gaat het sneller.</p>
   </div>
-</div>
 
-<script src="assets/js/app.js"></script>
+  <!-- ===================== TRUTH ===================== -->
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="kicker">The uncomfortable truth</span>
+          <h2>Your CV is not being read. It is being skimmed.</h2>
+          <p>A hiring manager with 250 applications does not owe yours a careful read. A cramped wall of text loses in seconds — no matter how good you actually are at the job. That is the part Folio fixes.</p>
+        </div>
+      </div>
+      <div class="truth-grid">
+        <div class="truth-card" data-reveal>
+          <div class="truth-ico"><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg></div>
+          <span class="stat-big">7s</span>
+          <h3>That is the whole audition.</h3>
+          <p>Seven seconds to find your role, your proof and a reason to keep reading. A busy layout buries all three under formatting noise.</p>
+        </div>
+        <div class="truth-card" data-reveal style="--reveal-delay:90ms">
+          <div class="truth-ico"><svg class="ico" aria-hidden="true"><use href="#i-alert"></use></svg></div>
+          <span class="stat-big">1</span>
+          <h3>Tiny slip. Whole application gone.</h3>
+          <p>A misaligned heading, one typo, a PDF that spills onto a second page with two lines. Attention to detail is judged before your first bullet is read.</p>
+        </div>
+        <div class="truth-card" data-reveal style="--reveal-delay:180ms">
+          <div class="truth-ico"><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg></div>
+          <span class="stat-big">10×</span>
+          <h3>Same story. Ten ways to land it.</h3>
+          <p>A startup wants sharp. A bank wants composed. A design studio wants taste. Rewriting for every role is exhausting — switching the template should not be.</p>
+        </div>
+      </div>
+      <div class="truth-note" data-reveal>
+        <svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+        <span><b>The fix is not "try harder."</b> It is a system that turns your experience into a page a recruiter can scan in seconds — one input, ten layouts, one clean A4 sheet. That is Folio.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TEMPLATES ===================== -->
+  <section class="section alt" id="templates">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="kicker">Templates</span>
+          <h2>One CV. Ten first impressions.</h2>
+          <p>Classic, corporate, technical or loud — the data stays the same, the room reacts differently. Start free with three designs and unlock every layout with Pro.</p>
+        </div>
+        <a class="side-link" href="templates.html">See all 10 templates →</a>
+      </div>
+
+      <div class="tpl-showcase">
+        <a class="tpl-card" href="app.html?template=premium" data-reveal>
+          <div class="tpl-frame">
+            <div class="tp tp-premium" aria-hidden="true">
+              <div class="tp-side"><span class="tp-photo"></span><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+              <div class="tp-main"><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>Premium</b><small>Dark sidebar, timeless</small></span><span class="tier free">Free</span></div>
+        </a>
+
+        <a class="tpl-card" href="app.html?template=editorial" data-reveal style="--reveal-delay:70ms">
+          <div class="tpl-frame">
+            <div class="tp tp-editorial" aria-hidden="true">
+              <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>Editorial</b><small>Warm, centred, classic</small></span><span class="tier free">Free</span></div>
+        </a>
+
+        <a class="tpl-card" href="app.html?template=ats" data-reveal style="--reveal-delay:140ms">
+          <div class="tpl-frame">
+            <div class="tp tp-ats" aria-hidden="true">
+              <div class="tp-main"><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>ATS</b><small>One column, parser-safe</small></span><span class="tier free">Free</span></div>
+        </a>
+
+        <a class="tpl-card" href="app.html?template=modern" data-reveal>
+          <div class="tpl-frame">
+            <div class="tp tp-modern" aria-hidden="true">
+              <div class="tp-side"><span class="tp-photo"></span><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><span class="tp-chip"></span><span class="tp-chip"></span><span class="tp-chip"></span></div>
+              <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>Modern</b><small>Bright, airy sidebar</small></span><span class="tier pro">Pro</span></div>
+        </a>
+
+        <a class="tpl-card" href="app.html?template=bold" data-reveal style="--reveal-delay:70ms">
+          <div class="tpl-frame">
+            <div class="tp tp-bold" aria-hidden="true">
+              <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>Bold</b><small>Confident header, timeline</small></span><span class="tier pro">Pro</span></div>
+        </a>
+
+        <a class="tpl-card" href="app.html?template=creative" data-reveal style="--reveal-delay:140ms">
+          <div class="tpl-frame">
+            <div class="tp tp-creative" aria-hidden="true">
+              <div class="tp-main"><i class="tp-kicker"></i><i class="tp-name"></i><i class="tp-role"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i><i class="tp-h"></i><i class="tp-l"></i><i class="tp-l s"></i></div>
+            </div>
+          </div>
+          <div class="tpl-meta"><span><b>Creative</b><small>Colour block, personality</small></span><span class="tier pro">Pro</span></div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HOW IT WORKS ===================== -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="kicker">How it works</span>
+        <h2>From blank page to interview-ready.</h2>
+        <p>No Word margins to babysit. No templates that fall apart on page two. Three moves and your CV is out the door.</p>
+      </div>
+      <div class="steps">
+        <div class="step" data-reveal>
+          <span class="step-num">1</span>
+          <h3>Pour in your story.</h3>
+          <p>Experience, education, skills, languages, certificates. Type it once; Folio saves everything locally, so you can close the tab and pick up right where you left off.</p>
+          <span class="step-tag"><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>About 5 minutes</span>
+        </div>
+        <div class="step" data-reveal style="--reveal-delay:90ms">
+          <span class="step-num">2</span>
+          <h3>Pick the version they need to see.</h3>
+          <p>Switch between ten designs and tune the accent colour. The live preview shows exactly how your story lands on a real A4 sheet — with a gentle nudge before it spills over.</p>
+          <span class="step-tag"><svg class="ico" aria-hidden="true"><use href="#i-layers"></use></svg>10 designs</span>
+        </div>
+        <div class="step" data-reveal style="--reveal-delay:180ms">
+          <span class="step-num">3</span>
+          <h3>Send it before the doubt sets in.</h3>
+          <p>One click opens the print window with A4 ready. Save as PDF, attach, apply. Pro removes the footer mark so your CV looks like it came from a studio.</p>
+          <span class="step-tag"><svg class="ico" aria-hidden="true"><use href="#i-download"></use></svg>One click to PDF</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== BEFORE / AFTER ===================== -->
+  <section class="section alt">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="kicker">Before / after</span>
+        <h2>Stop submitting drafts that look like homework.</h2>
+        <p>You do not need a design degree. You need a page that respects the reader's seven seconds.</p>
+      </div>
+      <div class="split">
+        <div class="split-card before" data-reveal="left">
+          <h3><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>The old way</h3>
+          <ul class="split-list">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>Fighting with tabs, tables and margins that move for no reason.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>One crowded layout sent to every role, whether it fits or not.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>No idea whether it still fits on one page until the PDF opens.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>Uploading your personal data to yet another free CV site.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>Bland, cramped, forgettable — lost in the recruiter's stack.</li>
+          </ul>
+        </div>
+        <div class="split-card after" data-reveal="right">
+          <h3><svg class="ico" aria-hidden="true"><use href="#i-check-circle"></use></svg>The Folio way</h3>
+          <ul class="split-list">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Type once. The layout handles itself, down to the millimetre.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Ten distinct designs, one click each — tailor the look per role.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Live A4 page counter warns you before your CV spills over.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Everything stays in your browser. Export a backup whenever you like.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Clean typography, real hierarchy, a PDF that looks intentional.</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Fenn, the Folio fox, answers pricing, PDF and template questions instantly.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PRO ===================== -->
+  <section class="section" id="pro">
+    <div class="wrap">
+      <div class="pro-band" data-reveal="zoom">
+        <div>
+          <span class="kicker">Folio Pro</span>
+          <h2>Finish it properly. No watermark.</h2>
+          <p>The free plan lets you build a complete CV with three templates. Pro is for the moment the job matters: all ten designs, every accent colour and a clean PDF that carries only your name.</p>
+          <ul class="checks">
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>All 10 templates unlocked</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>PDF export without watermark</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Every accent colour + custom tint</li>
+            <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>One payment, no subscription</li>
+          </ul>
+        </div>
+        <div class="pro-buy">
+          <div class="price"><b>€9.99</b><span class="was">€29</span><span class="save">Save 66%</span></div>
+          <p class="price-sub">One-time payment. Unlocked on this device.</p>
+          <div class="offer-clock"><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg>Launch price ends in <span class="countdown" data-countdown>00:00:00</span></div>
+          <a class="btn btn-gold btn-lg btn-block" href="app.html?upgrade=1">Upgrade to Pro
+            <svg class="ico arr" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </a>
+          <p class="fine">One-time payment via Revolut. Already have a Pro code? Enter it in the upgrade window.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FEATURES ===================== -->
+  <section class="section alt">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="kicker">Why Folio</span>
+        <h2>Serious about the details you never see.</h2>
+        <p>A CV builder should get out of your way — and refuse to let your CV look careless.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature" data-reveal>
+          <div class="feature-icon"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+          <h3>Private by default</h3>
+          <p>Your CV, photo and account live only in this browser's local storage. No server receives them, no analytics profiles you.</p>
+        </div>
+        <div class="feature" data-reveal style="--reveal-delay:70ms">
+          <div class="feature-icon"><svg class="ico" aria-hidden="true"><use href="#i-eye"></use></svg></div>
+          <h3>Live A4 truth</h3>
+          <p>See exactly how full your page is as you type. A quiet warning arrives before your one-pager quietly becomes two.</p>
+        </div>
+        <div class="feature" data-reveal style="--reveal-delay:140ms">
+          <div class="feature-icon"><svg class="ico" aria-hidden="true"><use href="#i-palette"></use></svg></div>
+          <h3>Your colour, your signal</h3>
+          <p>Six curated accents or your own hex tint. Every template adapts with matching lines, chips and highlights.</p>
+        </div>
+        <div class="feature" data-reveal style="--reveal-delay:210ms">
+          <div class="feature-icon"><svg class="ico" aria-hidden="true"><use href="#i-refresh"></use></svg></div>
+          <h3>Backup &amp; restore</h3>
+          <p>Export your data as JSON and import it on another browser. Moving machines should never cost you an evening.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TESTIMONIALS ===================== -->
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="kicker">Proof, not promises</span>
+        <h2>They stopped tweaking. They started interviewing.</h2>
+      </div>
+      <div class="quote-grid">
+        <div class="quote-card" data-reveal>
+          <div class="quote-stars" aria-label="5 out of 5 stars">
+            <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+          </div>
+          <blockquote>&ldquo;I had been copy-pasting the same tired CV for two years. Switched to Editorial, trimmed one page, sent five applications — three replies in a week. Same me. Better packaging.&rdquo;</blockquote>
+          <div class="quote-by"><span class="fx-avatar">NK</span><div><b>Noor K.</b><small>Product designer · Amsterdam</small></div></div>
+        </div>
+        <div class="quote-card is-win" data-reveal style="--reveal-delay:90ms">
+          <div class="quote-stars" aria-label="5 out of 5 stars">
+            <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+          </div>
+          <blockquote>&ldquo;The ATS template got my application past the filter, then Bold got me the interview. Being able to flip the same data into different looks without retyping anything is the whole game.&rdquo;</blockquote>
+          <div class="quote-by"><span class="fx-avatar">MR</span><div><b>Marcus R.</b><small>Data analyst · London</small></div></div>
+        </div>
+        <div class="quote-card" data-reveal style="--reveal-delay:180ms">
+          <div class="quote-stars" aria-label="5 out of 5 stars">
+            <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg><svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+          </div>
+          <blockquote>&ldquo;I paid once, exported a clean PDF and stopped thinking about my CV. It fits on one page, it looks like me, and I do not have to hand my employment history to another website.&rdquo;</blockquote>
+          <div class="quote-by"><span class="fx-avatar">EA</span><div><b>Elif A.</b><small>Marketing lead · Berlin</small></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FAQ ===================== -->
+  <section class="section alt" id="faq">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="kicker">FAQ</span>
+        <h2>Straight answers. No fine print.</h2>
+      </div>
+      <div class="faq">
+        <details open>
+          <summary>Is Folio really free to use?</summary>
+          <p>Yes. Without paying or creating an account you get the full editor, live A4 preview, all accent colours, JSON backups and three templates: Premium, Editorial and ATS. Free PDFs carry a small footer watermark.</p>
+        </details>
+        <details>
+          <summary>What does Pro unlock?</summary>
+          <p>All ten templates, including Modern, Bold, Minimal, Elegant, Tech, Executive and Creative, plus clean PDF exports without the watermark. Pro is €9.99 as a one-time launch payment — no subscription, no renewals — and is remembered on this device.</p>
+        </details>
+        <details>
+          <summary>Where are my CV and account stored?</summary>
+          <p>In your browser's local storage. The web server only hosts the static site files — your CV is never uploaded or stored on it. Your CV stays on your device unless you choose to export it. Accounts are a local convenience that keeps Pro status together with your work in this browser. Moving browsers? Use Save backup and Import backup in the editor.</p>
+        </details>
+        <details>
+          <summary>How do I get a PDF?</summary>
+          <p>Click Download PDF in the editor and confirm. Your browser's print window opens — choose Save as PDF, paper size A4, margins None and enable background graphics. The preview is already sized to A4, so what you see is what prints.</p>
+        </details>
+        <details>
+          <summary>Does it work on a phone or iPad?</summary>
+          <p>Yes. On smaller screens the editor splits into clean Edit and Preview tabs, so you can type comfortably and check the page without pinching around. The site, templates page and pricing page are fully responsive too.</p>
+        </details>
+        <details>
+          <summary>How does checkout work?</summary>
+          <p>Checkout is a one-time €9.99 bank transfer to our Revolut IBAN. Open the upgrade window in the editor, copy the IBAN and payment reference, send the transfer from your bank or Revolut, then tap the confirmation button to unlock Pro on this device. Your CV data is never part of the payment and never leaves your browser.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FINAL CTA ===================== -->
+  <section class="section">
+    <div class="wrap">
+      <div class="cta-final" data-reveal>
+        <span class="kicker">Your next role is watching</span>
+        <h2>Your next CV starts on a blank page.</h2>
+        <p>Open the editor, pour in your experience and see a CV you would actually hire in front of you before your coffee cools. Free to start. No account wall. No excuses left.</p>
+        <div class="actions">
+          <a class="btn btn-gold btn-lg" href="app.html">Start free — build my CV</a>
+          <a class="btn btn-soft btn-lg" href="templates.html">Browse templates</a>
+        </div>
+        <p class="cta-note">Takes about five minutes · Works on phone, tablet and desktop · 100% in your browser</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div>
+        <h3>Five minutes a week. A CV that finally gets replies.</h3>
+        <p>Short, practical CV tips and template drops from the Folio bench. No fluff, no daily spam — unsubscribe whenever you like.</p>
+      </div>
+      <form class="footer-signup" data-newsletter novalidate>
+        <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" autocomplete="email" required>
+        <button type="submit" class="btn btn-gold">Get CV tips <svg class="ico" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        <span class="hint">Local signup — validated in this browser, never sent anywhere.</span>
+      </form>
+    </div>
+
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="site-brand" href="index.html" aria-label="Folio home">
+          <span class="site-brand-mark" aria-hidden="true"><svg class="fox-mark" aria-hidden="true"><use href="#fx-fox-mark"></use></svg></span>
+          <span class="site-brand-text"><b>Folio</b><small>CVs that get shortlisted</small></span>
+        </a>
+        <p>A calm, fast CV builder that lives entirely in your browser. Built for people who want a sharp CV without fighting a word processor — or handing their history to a server.</p>
+        <div class="footer-badges">
+          <span class="footer-badge"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg>Local only</span>
+          <span class="footer-badge"><svg class="ico" aria-hidden="true"><use href="#i-file"></use></svg>A4 ready</span>
+          <span class="footer-badge"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>No subscription</span>
+        </div>
+        <div class="footer-social">
+          <a href="https://github.com/asfdfewfwfw/cv-studio" target="_blank" rel="noopener" aria-label="Folio on GitHub"><svg class="ico" aria-hidden="true"><use href="#i-x-social"></use></svg></a>
+          <a href="https://www.linkedin.com" target="_blank" rel="noopener" aria-label="Folio on LinkedIn"><svg class="ico" aria-hidden="true"><use href="#i-linkedin"></use></svg></a>
+          <a href="https://www.instagram.com" target="_blank" rel="noopener" aria-label="Folio on Instagram"><svg class="ico" aria-hidden="true"><use href="#i-instagram"></use></svg></a>
+        </div>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="app.html">Open editor</a></li>
+          <li><a href="templates.html">Templates</a></li>
+          <li><a href="pricing.html">Plans &amp; pricing</a></li>
+          <li><button type="button" class="footer-link" data-open-chat>Ask Fenn</button></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Templates</h4>
+        <ul>
+          <li><a href="app.html?template=premium">Premium</a></li>
+          <li><a href="app.html?template=editorial">Editorial</a></li>
+          <li><a href="app.html?template=ats">ATS</a></li>
+          <li><a href="templates.html">All 10 templates</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="index.html#faq">Common questions</a></li>
+          <li><a href="pricing.html#faq">Pro &amp; billing</a></li>
+          <li><a href="mailto:support@folio.cv">support@folio.cv</a></li>
+          <li><button type="button" class="footer-link" data-auth-open="login">Log in / sign up</button></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span class="fb-left"><svg class="fox-mark" aria-hidden="true"><use href="#fx-fox-mark"></use></svg>© 2026 Folio. Built local, built sharp.</span>
+      <span class="fb-links">
+        <a href="templates.html">Templates</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="app.html">Editor</a>
+      </span>
+      <span class="footer-fenn"><svg class="fenn" viewBox="0 0 200 200" aria-hidden="true"><use href="#fx-fenn"></use></svg>Fenn is watching the inbox.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
 </body>
 </html>

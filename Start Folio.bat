@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title CV Studio
+title Folio
 cd /d "%~dp0"
 
 if not exist "%~dp0index.html" (
     echo.
-    echo index.html niet gevonden.
-    echo Pak de map cv-studio volledig uit en start dit bestand opnieuw.
+    echo index.html was not found.
+    echo Unzip the complete Folio folder and run this file again.
     echo.
     pause
     exit /b 1

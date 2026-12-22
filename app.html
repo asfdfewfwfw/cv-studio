@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio — CV editor</title>
+<meta name="description" content="Build a CV that survives the 7-second scan. Live A4 preview, 10 templates, clean PDF export. Everything stays in your browser.">
+<meta name="theme-color" content="#f6f3ec">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://asfdfewfwfw.github.io/cv-studio/app.html">
+<meta property="og:title" content="Folio — CV editor">
+<meta property="og:description" content="Fill in your story once, switch templates, export a clean A4 PDF. Local-only, private by design.">
+<meta property="og:image" content="https://asfdfewfwfw.github.io/cv-studio/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://asfdfewfwfw.github.io/cv-studio/app.html">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="app-shell">
+
+<a class="skip-link" href="#editor">Skip to the form</a>
+
+<!-- ===================== TOPBAR ===================== -->
+<header class="topbar">
+  <a class="brand" href="index.html" title="Back to the Folio home page">
+    <span class="brand-mark" aria-hidden="true"><svg class="fox-mark" aria-hidden="true"><use href="#fx-fox-mark"></use></svg></span>
+    <span class="brand-text">
+      <b>Folio</b>
+      <small>Your story, sharp on paper</small>
+    </span>
+  </a>
+
+  <div class="top-actions">
+    <span class="save-state" id="saveState" role="status" aria-live="polite"><i></i><span id="saveLabel">Saved</span></span>
+    <button type="button" class="btn btn-ghost" id="clearBtn" title="Clear all data">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      <span>Clear</span>
+    </button>
+    <button type="button" class="btn btn-pro" id="upgradeBtn" title="Unlock Pro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7Z"/></svg>
+      <span id="upgradeLabel">Upgrade to Pro</span>
+    </button>
+    <span class="auth-slot" data-auth-slot></span>
+    <button type="button" class="nav-icon" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+      <svg class="ico ico-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+      <svg class="ico ico-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+    </button>
+    <button type="button" class="btn btn-gold" id="pdfBtn" aria-label="Download PDF" title="Download your CV as a PDF">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      <span>Download PDF</span>
+    </button>
+  </div>
+</header>
+
+<!-- Mobile view tabs -->
+<div class="mobile-tabs" id="mobileTabs" role="group" aria-label="View">
+  <button type="button" data-view="edit" class="active" aria-pressed="true">Edit</button>
+  <button type="button" data-view="preview" aria-pressed="false">Preview</button>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div class="app" id="app" data-view="edit">
+
+  <!-- ---------- Editor ---------- -->
+  <aside class="editor" id="editor" aria-label="CV details" tabindex="-1"></aside>
+
+  <!-- ---------- Preview ---------- -->
+  <section class="preview-pane" aria-label="Live preview">
+    <div class="stage-head">
+      <span class="left"><i></i> Live preview <span class="plan-pill" id="planPill">Free</span></span>
+      <span class="page-info" id="pageInfo">A4 · 1 page</span>
+    </div>
+    <div class="stage" id="stage">
+      <div class="paper-wrap" id="paperWrap">
+        <div class="paper" id="paper"></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="print-watermark" aria-hidden="true">Made with Folio · free version</div>
+
+<noscript>
+  <div class="noscript">Folio needs JavaScript to build your CV. Enable JavaScript and reload the page.</div>
+</noscript>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ===================== PRINT INSTRUCTIONS ===================== -->
+<div class="modal" id="printModal" aria-hidden="true" inert>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="printTitle" aria-describedby="printStatus">
+    <h2 id="printTitle">Your CV as a PDF</h2>
+    <p>In the print window that opens now:</p>
+    <p class="modal-status" id="printStatus">Your CV fits on one A4 page.</p>
+    <p class="modal-free-note" id="printFreeNote">Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Upgrade to Pro for a clean PDF</button>.</p>
+    <ol>
+      <li>Choose <b>Save as PDF</b> as the destination.</li>
+      <li>Set paper size to <b>A4</b> and margins to <b>None</b>.</li>
+      <li>Turn on <b>Background graphics</b> (for the dark sidebar).</li>
+      <li>Click <b>Save</b>.</li>
+    </ol>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+      <button type="button" class="btn btn-gold" id="confirmPrint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Open print window
+      </button>
+    </div>
+    <p class="modal-note">Tip: most browsers remember these choices, so next time is faster.</p>
+  </div>
+</div>
+
+<!-- ===================== PAYWALL / PRO ===================== -->
+<div class="modal" id="payModal" aria-hidden="true" inert>
+  <div class="modal-backdrop" data-close-pay></div>
+  <div class="modal-card pay-card" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+    <div id="payBody"></div>
+  </div>
+</div>
+
+<script src="assets/js/site.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

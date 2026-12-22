@@ -1,90 +1,148 @@
-# CV Studio
+# Folio
 
-Een gratis, offline CV-maker die volledig in je browser draait. Vul je gegevens in, kies een van de drie templates, bekijk het resultaat live en download je CV als PDF. Geen account, geen server, geen tracking.
+A CV builder that runs entirely in your browser. Start free with three templates, watch your CV take shape live on a real A4 page, and download it as a PDF. Folio Pro unlocks all ten designs, every accent colour and watermark-free PDFs for one payment. No backend, no tracking, no build step.
 
-**Live:** <https://asfdfewfwfw.github.io/cv-studio/>
+**Live:** <https://asfdfewfwfw.github.io/cv-studio/> — static site hosted on GitHub Pages from this repository's `main` branch. The server only serves the files in this folder; your CV, account and Pro status never leave your browser.
 
-![CV Studio](assets/og-image.png)
+![Folio — Your CV deserves better](assets/og-image.png)
 
-## Snel starten
+## Quick start
 
-Dubbelklik op `Start CV Studio.bat` (of direct op `index.html`). De bat opent de site in je standaardbrowser. Meer is niet nodig: geen installatie, geen build, geen internetverbinding.
+Double-click `Start Folio.bat` (or open `index.html` directly). The script opens Folio in your default browser. Nothing to install, no build, no internet connection needed.
 
-- Werkt in moderne browsers (Edge, Chrome, Firefox, Safari).
-- Krijg je bij het openen van de bat een Windows-beveiligingsmelding omdat het bestand van internet komt? Kies **Meer informatie → Toch uitvoeren**, of open `index.html` gewoon direct.
-- Bij de eerste keer openen zie je het voorbeeld-CV van Sanne de Vries (fictief). Klik op **Begin met je eigen CV** of bewerk gewoon een veld om je eigen gegevens in te vullen.
-- Je voortgang wordt automatisch bewaard in de browser (`localStorage`).
+- Works in modern browsers (Edge, Chrome, Firefox, Safari).
+- If Windows shows a security prompt because the file came from the internet, choose **More info → Run anyway**, or simply open `index.html` directly.
+- From the landing page, click **Open editor** or **Start free** to enter the builder (`app.html`).
+- The first visit loads the sample CV of Alex Morgan (fictional). Click **Start my own CV** or edit any field to make it yours.
+- Progress saves automatically in your browser (`localStorage`).
 
-## Wat kan het?
+## Pages
 
-- **Drie templates** — Premium (met donkere zijbalk en optionele profielfoto), Editorial (elegant, met sectienummers) en ATS (simpel en cv-lezer-vriendelijk).
-- **Live voorbeeld** — elke wijziging verschijnt direct op een A4-pagina. Bovenaan zie je of je CV op één pagina past.
-- **Accentkleur** — kies een van de voorgedefinieerde kleuren of stel een eigen kleur in.
-- **Ondersteunde onderdelen** — persoonlijke gegevens, profielschets, werkervaring, opleiding, vaardigheden, talen, tools, certificaten en extra's.
-- **Profielfoto** — optioneel, wordt verkleind en alleen in het Premium-template getoond.
-- **Back-up** — sla je CV op als JSON-bestand en laad het later terug, ook op een ander apparaat of in een andere browser.
-- **Voorbeeldpagina's** — in `voorbeeld/` staat een fictieve persoonlijke CV-website, een bijbehorende PDF en een ATS-voorbeeld.
+| File | What it is |
+|---|---|
+| `index.html` | Landing page: hero with live CV sheets, stats, highlighted templates, three-step workflow, before/after, Pro band, features, testimonials, FAQ and final CTA. |
+| `app.html` | The CV editor: details form, live A4 preview, template and accent selection, PDF print flow, Pro paywall and Revolut checkout. |
+| `templates.html` | All ten templates with mini previews, tags, free/Pro labels and direct use buttons. |
+| `pricing.html` | Free vs Pro comparison, plan cards, value props, guarantee, billing FAQ and upgrade CTA. |
+| `themas.html` / `prijzen.html` | Tiny English redirect stubs kept so old Dutch links land on `templates.html` / `pricing.html`. |
 
-## PDF opslaan
+All pages use relative paths and share `assets/css/site.css` for the marketing pages. `assets/css/app.css` holds the editor shell, the ten CV templates, paywall styling and print rules. Every page also loads `assets/js/site.js`: shared theme toggle, navigation, local auth modal, Fenn chat widget, toasts, countdowns and reveal animations.
 
-1. Klik rechtsboven op **Download PDF**.
-2. Klik op **Open printvenster**.
-3. Kies in het printvenster:
-   - Bestemming: **Opslaan als PDF**
-   - Papierformaat: **A4**
-   - Marges: **Geen**
-   - **Achtergrondafbeeldingen** aan (voor de donkere zijbalk)
-4. Klik op **Opslaan**.
+## Templates
 
-De meeste browsers onthouden deze keuzes, dus de volgende keer gaat het sneller. `Ctrl+P` werkt ook: de printstylesheet verbergt de editor en print alleen het CV.
+| Template | Tier | Style |
+|---|---|---|
+| Premium | Free | Dark sidebar, optional profile photo, roomy main column |
+| Editorial | Free | Warm and classic, centred header, numbered sections |
+| ATS | Free | Single column, plain, CV-parser friendly, no photo |
+| Modern | Pro | Light sidebar, round photo, fresh accents and skill chips |
+| Bold | Pro | Strong dark header, gold rule, timeline for experience |
+| Minimal | Pro | Lots of whitespace, centred header, subtle rules |
+| Elegant | Pro | Classic serif, ornaments, italic accents |
+| Tech | Pro | Terminal-inspired header, monospaced labels, separate rail |
+| Executive | Pro | Wide navy band, serif name, corporate rail with skills and certifications |
+| Creative | Pro | Colourful hero block, round photo, soft cards for skills |
 
-> Houd je CV het liefst op één A4. De teller boven het voorbeeld kleurt oranje zodra je CV langer wordt; bij Premium kan de donkere zijbalk bij meerdere pagina's minder mooi doorlopen. Kort dan wat tekst in of kies een template zonder zijbalk.
+Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creative. ATS, Minimal and Elegant are intentionally text-only.
+
+## Accounts, Pro & Revolut checkout
+
+- **Price:** €9.99 one-time — €29 regular price, shown as 66% off during the launch offer. No subscription. Price strings live in `PRO_CONFIG` in `assets/js/app.js` and in the shared copy in `site.js`.
+- **Locking:** the seven Pro templates appear in the editor and on `templates.html` with a lock. Clicking one opens the paywall offer.
+- **Revolut checkout:** payments go directly to the Revolut account configured in `PRO_CONFIG.payment`:
+  - `bank`: `Revolut`
+  - `iban`: `NL78REVO4930565251` (shown in checkout as `NL78 REVO 4930 5652 51`)
+  - `holder`: optional account-holder name, shown in checkout when set
+  - `link`: optional Revolut payment-page link (for example `https://revolut.me/…`); when set, checkout shows an **Open Revolut payment page** button as well
+  - The IBAN is validated with the standard mod-97 checksum (it passes) and the account holder is requested from the owner before launch.
+- **Checkout flow:** **Continue to Revolut checkout** shows the amount (€9.99), IBAN, copy button and a generated payment reference (`FOLIO-XXXXXX`, stored in `localStorage` under `folio.order.ref.v1`). The buyer sends the transfer from their bank or Revolut, then taps **I have sent €9.99 — unlock Pro**. Pro activates on this device and mirrors to the logged-in account. Because the site is static, there is no server-side payment verification — the confirmation button is an honour-system unlock, and there is no backend to hold funds or card details.
+- **Revolut payment link (optional):** set `PRO_CONFIG.payment.link` to a Revolut.me payment URL. Checkout then offers **Open Revolut payment page** (opens in a new tab) and still allows local confirmation. `app.html?paid=1` unlocks Pro and shows the success screen only when `payment.link` is configured (return marker).
+- **Pro codes:** in the paywall, choose **I already have a Pro code**. Codes are checked case-insensitively with spaces ignored. The support/override code `FOLIO-PRO-2026` is kept in `PRO_CONFIG.codes`. It is deliberately not shown in page copy, Fenn chat, or tests that read as marketing; like all client-side unlocks it is visible in the JavaScript source and is not a security boundary. After it is used, the Pro status opens the manage view.
+- **Local accounts:** visitors can register and log in from the nav (email, name, password). Accounts live in `localStorage` under `folio.users.v1`; the session is `folio.session.v1`. Registering is optional, and an account with Pro keeps Pro across logins on the same browser.
+- **Pro storage:** local Pro status lives under `folio.pro.v1` (older `cvstudio.pro.v1` values are migrated on read).
+- **Managing Pro:** **Pro active** in the top bar opens the manage view, where you can turn Pro off on this device. CV data is untouched; a Pro-only template falls back to Premium.
+- **Watermark:** the free version prints a small footer watermark (`Made with Folio · free version`). Pro removes it and the print dialog confirms Pro is active.
+- **URL parameters:** `app.html?upgrade=1` (or `?pro=1`) opens the paywall, `app.html?template=<id>` selects a template (opening the paywall first if it is Pro-only) and `app.html?code=<code>` activates Pro immediately. Parameters are stripped from the URL afterwards.
+
+## What it does
+
+- **Ten templates** — three free, seven with Pro, all rendered from the same data on A4.
+- **Live preview** — every keystroke updates the A4 page. The header tells you whether the CV fits on one page; the counter turns orange when it spills onto a second.
+- **Accent colour** — six palette swatches plus a custom colour picker.
+- **Sections** — personal details and profile photo, profile summary, experience, education, skills, languages, tools, certifications and extras.
+- **Backups** — export the CV as a JSON file and import it later, on another device or browser. Folio also accepts older `cv-studio` backup files.
+- **Mobile & tablet** — the editor switches to separate **Edit** and **Preview** tabs on small screens, with a sticky top bar.
+- **Themes** — light and dark mode via the sun/moon button; the CV paper itself stays white for print. Preference is stored under `folio.theme.v1`.
+- **Fenn** — the built-in fox assistant answers questions about templates, pricing, Pro, PDFs, privacy, accounts and checkout from a fixed local playbook. No network calls.
+- **Paywall and local auth** — registration, login, logout, Revolut checkout and Pro management are fully interactive and stored locally. There is no backend.
+
+## Saving a PDF
+
+1. Click **Download PDF** in the top right.
+2. Click **Open print window**.
+3. In the print dialog choose:
+   - Destination: **Save as PDF**
+   - Paper size: **A4**
+   - Margins: **None**
+   - **Background graphics** on (for dark sidebars and colour blocks)
+4. Click **Save**.
+
+Most browsers remember these settings, so next time is quicker. `Ctrl+P` also works: the print stylesheet hides the editor, modals, chat and toasts and prints only the CV.
+
+> Keep the CV to one A4 page where you can. The counter above the preview turns orange as soon as it gets longer; trim text or switch to a more compact template.
 
 ## Privacy
 
-- Alle gegevens blijven lokaal in jouw browser. Er wordt niets verstuurd, opgeslagen of geanalyseerd.
-- De app gebruikt geen externe fonts, scripts, afbeeldingen of netwerkverzoeken en werkt dus volledig offline.
-- Je opslag staat per browser en per apparaat. Browsergegevens wissen verwijdert ook je CV; maak dan eerst een back-up via **Back-up opslaan** onderaan de editor.
-- De profielfoto wordt lokaal verkleind en als data-URL in dezelfde browseropslag bewaard.
+- All CV data, account records, Pro status and the checkout reference stay in your browser's `localStorage`. The web server only serves the static site files — your CV is never uploaded to it, stored on it, or sent anywhere.
+- The site loads no external fonts, scripts, images or network requests, so it works fully offline (apart from the optional Revolut payment page opened in a new tab if a payment link is configured).
+- Storage is per browser and per device. Clearing browser data removes your CV, account and Pro status — export a backup first from the bottom of the editor.
+- Profile photos are resized locally and stored as a data URL in the same browser storage. Oversized photos are dropped gracefully without losing the rest of the CV.
+- Checkout shows only our Revolut IBAN and a random reference. It never asks for card details. The transfer itself happens in the buyer's bank or Revolut, not on this site.
 
-## Online zetten en delen
+## Deploying
 
-De hele map `cv-studio` is een statische site. Je kunt hem zonder aanpassingen hosten:
+The folder is a plain static site. It is deployed on **GitHub Pages**:
 
-- **Netlify Drop** — ga naar <https://app.netlify.com/drop> en sleep de map `cv-studio` naar de pagina. Je krijgt direct een deelbare link.
-- **GitHub Pages** — push de map naar een repository en zet Pages aan (branch `main`, map `/root`).
-- **Cloudflare Pages / Vercel** — koppel de repository of upload de map; er is geen build-stap of framework nodig.
+- Repository: <https://github.com/asfdfewfwfw/cv-studio> (branch `main`, folder `/root`)
+- Public URL: <https://asfdfewfwfw.github.io/cv-studio/>
 
-Alle paden in de app zijn relatief, dus de site werkt ook in een submap of op een eigen domein. De `og:image` en `og:url` in `index.html` staan ingesteld op de huidige GitHub Pages-adres; pas die aan als je de site ergens anders host, zodat linkjes op social media de juiste preview-afbeelding tonen.
+To publish a change, commit and push to `main`; Pages rebuilds automatically. `og:image`, `og:url` and `canonical` tags point at the GitHub Pages address; update them if you move to another host. All app paths are relative, so the site also works in a subfolder or on a custom domain.
 
-## Projectstructuur
+Other static hosts (Netlify Drop, Cloudflare Pages, Vercel) work without changes, as long as the host serves static files only. Any custom feature that must verify payments server-side would need a backend or Revolut Business API — this project intentionally has none.
+
+## Project structure
 
 ```text
 cv-studio/
-├── index.html                     De CV-maker (HTML)
-├── Start CV Studio.bat            Dubbelklik om de site in je browser te openen
+├── index.html                     Landing page
+├── app.html                       CV editor shell with paywall and print modal
+├── templates.html                 All 10 templates with previews
+├── pricing.html                   Free vs Pro, value props and FAQ
+├── themas.html / prijzen.html     Redirect stubs for old Dutch URLs
+├── Start Folio.bat                Double-click launcher for Windows
 ├── assets/
-│   ├── css/app.css                Alle styles: app + drie CV-templates + printregels
-│   ├── js/app.js                  Alle logica: data, editor, preview, opslag, back-up
-│   └── og-image.png               Preview-afbeelding voor social media
-├── voorbeeld/
-│   ├── persoonlijke-website.html  Voorbeeld van een persoonlijke CV-website (fictief)
-│   ├── sanne-de-vries-cv.pdf      Bijbehorende voorbeeld-PDF
-│   └── sanne-de-vries-ats.html    Bijbehorende ATS-voorbeeldpagina
+│   ├── css/app.css                Editor shell, 10 CV templates, paywall, dark mode, print rules
+│   ├── css/site.css               Marketing pages, auth modal, Fenn chat, theme tokens
+│   ├── js/app.js                  Data, editor, preview, storage, backup, Pro and Revolut checkout
+│   ├── js/site.js                 Shared layer: sprite, nav, theme, auth, Fenn, countdowns, toasts
+│   ├── favicon.svg                Gold fox mark on navy
+│   └── og-image.png               1200×630 social preview
 └── README.md
 ```
 
-De app heeft geen dependencies en gebruikt geen build-tool. `index.html` laadt alleen `assets/css/app.css` en `assets/js/app.js`.
+No dependencies, no build tool. Marketing pages load `app.css` (shared tokens and template swatches) then `site.css`; `app.html` loads `site.css` then `app.css` and both scripts (`site.js` before `app.js`).
 
-## Aanpassen
+## Customising
 
-- **Kleuren en basisstijlen** van de app: pas de variabelen in `:root` bovenaan `assets/css/app.css` aan.
-- **Voorbeelddata**: het `DEMO`-object bovenin `assets/js/app.js` bevat de fictieve gegevens van Sanne de Vries. Handig als je een vast startpunt voor een bepaalde doelgroep wilt.
-- **Templates**: de CV-opmaak staat in `assets/css/app.css` onder het kopje `CV-TEMPLATES`; de HTML wordt opgebouwd in `premiumTemplate()`, `editorialTemplate()` en `atsTemplate()` in `assets/js/app.js`.
-- **Eigen gegevens**: je hoeft niets in de code aan te passen — vul ze gewoon in via de editor. De app bewaart ze in `localStorage` onder de sleutel `cvstudio.v1`.
+- **App colours and base styles:** edit the variables in `:root` at the top of `assets/css/app.css`. The marketing theme lives in `assets/css/site.css`; dark shell overrides sit at the bottom of `app.css`.
+- **Sample data:** the `DEMO` object near the top of `assets/js/app.js` holds the fictional Alex Morgan CV used as the starting preview.
+- **Templates:** CV markup lives in `assets/css/app.css` under the `CV-TEMPLATES` banner; the HTML is generated by the `*Template()` functions in `assets/js/app.js` (`premiumTemplate`, `editorialTemplate`, `atsTemplate`, `modernTemplate`, `boldTemplate`, `minimalTemplate`, `elegantTemplate`, `techTemplate`, `executiveTemplate`, `creativeTemplate`). To add one, extend `TEMPLATE_META`, write the renderer and add the CSS.
+- **Paywall, codes & payments:** price, regular price, discount, payment details and codes are in `PRO_CONFIG` in `assets/js/app.js`. Set `payment.holder` to the account-holder name and `payment.link` to a Revolut.me link when available. Backend-free activation lives in `activatePro` / `deactivatePro`. Paywall copy is in `paywallOfferHTML()`, `paywallCheckoutHTML()`, `paywallSuccessHTML()` and `paywallManageHTML()`. Keep Fenn's payment reply in `assets/js/site.js` in sync if the flow changes.
+- **Accounts:** auth logic and storage keys are in `assets/js/site.js` (`folio.users.v1`, `folio.session.v1`), exposed as `window.FolioAuth`. Note this is a local auth layer, not a security boundary.
+- **Your own data:** fill it in through the editor. CV data is stored under `folio.cv.v1`; Pro status under `folio.pro.v1`; checkout reference under `folio.order.ref.v1`.
 
 ## Tips
 
-- Houd vaardigheden kort en concreet (8–10 sterke punten) en begin elk ervaringspunt met een werkwoord en een resultaat.
-- Gebruik **Back-up opslaan** voordat je browsergegevens wist of van apparaat wisselt.
-- De voorbeeldpagina's in `voorbeeld/` zijn volledig fictief en staan los van de editor. Je kunt ze laten staan als demo of verwijderen als je alleen de maker wilt hosten; de link onderaan de editor verwijst ernaar.
+- Keep skills short and concrete (8–10 strong ones), and start each experience bullet with a verb and a result.
+- Export a backup before clearing browser data or switching devices.
+- To test the Pro flow without triggering a transfer, open `app.html?code=FOLIO-PRO-2026`, or use **I already have a Pro code** in the upgrade window. The checkout can be inspected without paying by closing the window before confirming.
