@@ -265,6 +265,10 @@
   let authUser = null;
   let staticFree = false;
   let serverFree = false;
+  /* True once /api/health answered with a plan-gated backend (self-hosted server.py).
+     Until then the public bundle is the only safe default: asking a static host for
+     /api/pro/bundle.js just produces a 404. */
+  let serverGated = false;
   let proBundle = null;
   let proBundlePromise = null;
   let authGeneration = 0;
@@ -1379,7 +1383,7 @@
     let promise = null;
     promise = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = (staticFree || serverFree) ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
+      script.src = (staticFree || serverFree || !serverGated) ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
       script.async = true;
       script.onload = () => {
         if (script.isConnected) script.remove();
@@ -2090,6 +2094,7 @@
   async function detectStaticMode(){
     const health = await backendHealth();
     if (health){
+      serverGated = health.free !== true;
       if (health.free === true){
         const loaded = await loadExternalScript(STATIC_PRO_BUNDLE);
         const validBundle = loaded && window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object';
