@@ -279,7 +279,7 @@
   let payView = 'offer';
   let payState = { billing: null, checkout: null, currentPayment: null, completed: false, error: '' };
 
-  const isPro = () => !!(staticFree || serverFree || (authUser && authUser.plan === 'pro'));
+  const isPro = () => !!(staticFree || (authUser && authUser.plan === 'pro'));
   const isLocked = id => isProTemplate(id) && !isPro();
 
   /* ============================================================
@@ -356,17 +356,17 @@
           const locked = t.tier === 'pro' && !proActive;
           return `<button type="button" class="tpl${on ? ' active' : ''}${locked ? ' locked' : ''}" data-template="${t.id}" aria-pressed="${on}"${locked ? ' data-locked="1"' : ''}>
             <span class="tpl-mini ${t.id}">
-              ${t.tier === 'pro' ? `<span class="tpl-badge">${serverFree || staticFree ? 'Free' : (locked ? ICONS.lock + 'Pro' : 'Pro')}</span>` : ''}
+              ${t.tier === 'pro' ? `<span class="tpl-badge">${staticFree ? 'Free' : (locked ? ICONS.lock + 'Pro' : 'Pro')}</span>` : ''}
             </span>
             <b>${t.name}</b><small>${t.sub}</small>
           </button>`;
         }).join('')}
       </div>
-      <p class="design-note">${serverFree || staticFree
+      <p class="design-note">${staticFree
         ? 'All 10 templates and every accent are free — no payment, no watermark.'
         : proActive
-          ? 'Pro active — all 10 templates and every accent are unlocked.'
-          : '3 templates and the gold accent are free. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 templates and every accent with Pro</button>'}</p>
+          ? 'All 10 templates and every accent are unlocked on your account.'
+          : '3 templates and the gold accent are free, unlimited and downloadable. <button type="button" class="link-btn" data-action="open-pro">Create a free account to unlock all 10 templates and every accent</button>'}</p>
 
       <div class="accent-row">
         <span class="lbl">Accent</span>
@@ -567,9 +567,9 @@
           <button type="button" class="foot-danger" data-action="reset-all">Clear all</button>
         </div>
         <p>Your CV stays in this browser.${serverFree || staticFree
-          ? ' An optional account keeps your name on other devices; the CV itself is never uploaded.'
+          ? ' A free account unlocks all 10 templates and keeps your name on other devices; the CV itself is never uploaded.'
           : ' Only your account email and plan are stored on the Folio server.'}<br>
-        <a href="pricing.html">${serverFree || staticFree ? 'Free for everyone — see what is included' : 'Folio Pro — one payment, tied to your account'}</a></p>
+        <a href="pricing.html">${serverFree || staticFree ? 'Free account — all 10 templates, no payment' : 'Folio Pro — one payment, tied to your account'}</a></p>
       </div>
     `;
 
@@ -1252,16 +1252,15 @@
     document.body.classList.toggle('is-pro', on);
     const btn = $('#upgradeBtn');
     const label = $('#upgradeLabel');
-    const freeMode = serverFree || staticFree;
     if (btn && label){
-      btn.hidden = freeMode;
+      btn.hidden = staticFree;
       btn.classList.toggle('is-pro', on);
-      label.textContent = freeMode ? 'All features free' : on ? 'Pro active' : 'Upgrade to Pro';
-      btn.title = on ? 'Manage Pro' : 'Unlock Pro';
+      label.textContent = staticFree ? 'All features free' : on ? 'Pro active' : 'Unlock all templates';
+      btn.title = on ? 'Manage Pro' : 'Unlock all templates';
     }
     const pill = $('#planPill');
     if (pill){
-      pill.textContent = serverFree ? 'All features · free' : on ? 'Pro · no watermark' : 'Free · watermark';
+      pill.textContent = on ? 'Pro · no watermark' : 'Free · 3 templates';
       pill.classList.toggle('pro', on);
     }
   }
@@ -1653,8 +1652,17 @@
   }
 
   function openPaywall(view){
-    if (staticFree || serverFree){
+    if (staticFree){
       toast('Everything is free on this site — no payment needed.');
+      return;
+    }
+    if (serverFree){
+      if (!authUser){
+        toast('Create a free account to unlock all 10 templates.');
+        if (window.FolioAuth && window.FolioAuth.open) window.FolioAuth.open('register');
+      } else {
+        toast('Everything is already unlocked on your account.');
+      }
       return;
     }
     payState.error = '';
@@ -1906,7 +1914,9 @@
           : 'Pro active — your PDF prints without a watermark.';
       } else {
         note.classList.remove('is-pro');
-        note.innerHTML = 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Upgrade to Pro for a clean PDF</button>.';
+        note.innerHTML = (serverFree || staticFree)
+          ? 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Create a free account for a clean PDF</button>.'
+          : 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Upgrade to Pro for a clean PDF</button>.';
       }
     }
 

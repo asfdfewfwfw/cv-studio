@@ -1,8 +1,8 @@
 # Folio
 
-A free CV builder that keeps your CV in your browser and works the same for everyone: all ten templates, every accent colour and watermark-free PDFs, with no payment, no subscription and no trial. An account is optional — it only keeps your name on other devices.
+A CV builder that keeps your CV in your browser. Three templates work without signing up — unlimited CVs, unlimited PDF downloads, watermark included. A free account unlocks the other seven templates, every accent colour and watermark-free PDFs. Nothing on the site costs money: no card field, no checkout, no subscription, no trial clock.
 
-**Live site:** <https://folio-cv-builder.netlify.app/> — canonical public URL. Accounts there are real: registration, login and logout run on Netlify Functions backed by Netlify Blobs, so there is no external database and no third-party signup. `/api/health` returns `free: true`, and both signed-in and signed-out visitors get every feature unlocked.
+**Live site:** <https://folio-cv-builder.netlify.app/> — canonical public URL. Accounts there are real: registration, login and logout run on Netlify Functions backed by Netlify Blobs, so there is no external database and no third-party signup. Every account is created with `plan: 'pro'`, so signing up is the entire unlock — `/api/health` reports `free: true` and the editor never gates on price.
 
 The original self-hosted Python server (`server.py`) is still included and still enforces its own accounts and Revolut/Pro flow for anyone who wants the full admin panel. The public Netlify deployment does not use it. Backend-less static builds (GitHub Pages mirror, unzipped `Start Folio.bat` fallback) detect that no API is reachable and unlock everything locally; the account UI hides itself there because there is nothing to sign in to.
 
@@ -44,7 +44,7 @@ Environment variables:
 
 `netlify/functions/api.mjs` is a single function mapped to `/api/*` by `netlify.toml`. Accounts live in two Netlify Blobs stores: `folio-users` keyed by lowercased email, and `folio-sessions` keyed by the SHA-256 of the session token. Passwords are hashed with `scrypt` (16-byte random salt, 64-byte key) and compared with `timingSafeEqual`. Sessions last 30 days in an HttpOnly, Secure, SameSite=Lax `folio_session` cookie; logout deletes the Blobs record and clears the cookie.
 
-Every account is stored with `plan: 'pro'` in its public shape so the editor never has to unlock anything on the client, but the site itself is free: `/api/health` reports `free: true` and `app.js` treats that as "everything unlocked" for guests and accounts alike. There are no billing endpoints on the public site.
+Every account is stored with `plan: 'pro'`, which is what unlocks the seven premium templates, every accent colour and clean PDFs — the editor still reads the plan from the server, it just never has to charge for it. Signed-out visitors keep the three free templates and the footer watermark. `/api/health` reports `free: true` so `app.js` loads the public template bundle instead of `/api/pro/bundle.js`; there are no billing endpoints on the public site.
 
 | Method | Path | Result |
 |---|---|---|
@@ -62,8 +62,8 @@ Cross-site POSTs are rejected with `403` (Origin host must match), JSON bodies a
 |---|---|
 | `index.html` | Landing page: hero, workflow, templates, before/after, free band, features, testimonials, FAQ. |
 | `app.html` | The CV editor: details form, live A4 preview, template and accent selection, PDF print flow. |
-| `templates.html` | All ten templates with mini previews, tags, free labels and direct use buttons. |
-| `pricing.html` | What is free, optional accounts, value props, FAQ. |
+| `templates.html` | All ten templates with mini previews, tags, free/account labels and direct use buttons. |
+| `pricing.html` | Three free templates vs the free account, value props, FAQ. |
 | `admin.html` | Admin panel for the self-hosted Python server: stats, Revolut payments, accounts. Noindex, role-gated by the API. |
 | `netlify/functions/api.mjs` | Netlify Function powering the public site: health, register, login, logout, me. Uses Netlify Blobs. |
 | `themas.html` / `prijzen.html` | English redirect stubs for old Dutch URLs. |
@@ -83,13 +83,15 @@ The seven Pro template styles live in `assets/css/app.css` (class names `cv-mode
 | Premium | Free | Dark sidebar, optional profile photo, roomy main column |
 | Editorial | Free | Warm and classic, centred header, numbered sections |
 | ATS | Free | Single column, plain, CV-parser friendly, no photo |
-| Modern | Pro | Light sidebar, round photo, fresh accents and skill chips |
-| Bold | Pro | Strong dark header, gold rule, timeline for experience |
-| Minimal | Pro | Lots of whitespace, centred header, subtle rules |
-| Elegant | Pro | Classic serif, ornaments, italic accents |
-| Tech | Pro | Terminal-inspired header, monospaced labels, separate rail |
-| Executive | Pro | Wide navy band, serif name, corporate rail with skills and certifications |
-| Creative | Pro | Colourful hero block, round photo, soft cards for skills |
+| Modern | Free account | Light sidebar, round photo, fresh accents and skill chips |
+| Bold | Free account | Strong dark header, gold rule, timeline for experience |
+| Minimal | Free account | Lots of whitespace, centred header, subtle rules |
+| Elegant | Free account | Classic serif, ornaments, italic accents |
+| Tech | Free account | Terminal-inspired header, monospaced labels, separate rail |
+| Executive | Free account | Wide navy band, serif name, corporate rail with skills and certifications |
+| Creative | Free account | Colourful hero block, round photo, soft cards for skills |
+
+`Free account` means a signed-in Folio account. Registration is free, every account is created as Pro, so there is no upgrade step and no payment.
 
 Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creative. ATS, Minimal and Elegant are text-only.
 
@@ -142,9 +144,9 @@ Everything below applies to `python server.py`, the optional self-hosted build. 
 
 ## What it does
 
-- **Ten templates** — all free, all rendered from the same data on A4.
+- **Ten templates** — three free without an account, all ten with one; every template renders from the same data on A4.
 - **Live preview** — every keystroke updates the A4 page. The page counter turns orange when the CV spills onto a second page.
-- **Accent colour** — six palette swatches plus a custom colour picker, free for everyone on the public site.
+- **Accent colour** — six palette swatches plus a custom colour picker; the palette is free, the full accent set opens with a free account.
 - **Sections** — personal details and profile photo, summary, experience, education, skills, languages, tools, certifications and extras.
 - **Backups** — export the CV as a JSON file and import it later, on another device or browser. Older `cv-studio` backup files are accepted; backups are re-checked against the account plan on import.
 - **Mobile & tablet** — the editor switches to separate **Edit** and **Preview** tabs on small screens with a sticky top bar.
@@ -163,7 +165,7 @@ Everything below applies to `python server.py`, the optional self-hosted build. 
    - **Background graphics** on (for dark sidebars and colour blocks)
 4. Click **Save**.
 
-`Ctrl+P` also works: the print stylesheet hides the editor, modals, chat and toasts and prints only the CV. On the public site every export is clean — no footer mark. The self-hosted server keeps its free/Pro watermark split.
+`Ctrl+P` also works: the print stylesheet hides the editor, modals, chat and toasts and prints only the CV. Signed out, the PDF carries a small `Made with Folio · free version` footer; a free account prints it clean. The self-hosted server uses the same watermark split.
 
 ## Privacy
 
@@ -207,7 +209,7 @@ cv-studio/
 ├── index.html                     Landing page
 ├── app.html                       CV editor shell with print modal
 ├── templates.html                 All 10 templates with previews
-├── pricing.html                   What is free, optional accounts and FAQ
+├── pricing.html                   Three free templates vs free account, FAQ
 ├── admin.html                     Admin panel shell for the self-hosted server (noindex, API role-gated)
 ├── netlify.toml                   Netlify config: publish root, functions dir, headers
 ├── netlify/functions/api.mjs      Public site API: health, register, login, logout, me (Netlify Blobs)
@@ -234,7 +236,7 @@ No build step for the site itself. Marketing pages load `app.css` then `site.css
 
 ## Customising
 
-- **Free mode:** `/api/health` returning `free: true` is what unlocks everything on the public site. `assets/js/app.js` keeps that in `serverFree` and folds it into `isPro()`; `assets/js/site.js` uses the same flag to relabel the account menu and hide upgrade links. Remove `free` from the health response to go back to plan-gated behaviour.
+- **Public site mode:** `/api/health` returning `free: true` puts the editor in `serverFree` mode: it loads the public bundle (`assets/js/pro-static.js`) instead of the server-gated one, drops the price copy and routes every locked template to the free account modal. The template gate itself is still the account plan — `isPro()` is `staticFree || authUser.plan === 'pro'`, and the public function creates every account as Pro. `assets/js/site.js` uses the same health flag to relabel the account menu and drop upgrade links.
 - **Public accounts:** endpoints live in `netlify/functions/api.mjs`; session TTL, body cap, email regex and throttle windows are constants at the top of that file. Blob store names are `folio-users` and `folio-sessions`.
 - **Self-hosted prices, Revolut details, admin/owner emails, session TTL:** constants and env vars at the top of `server.py` (`PRO_PRICE_CENTS`, `REVOLUT_IBAN`, `REVOLUT_HOLDER`, `REVOLUT_LINK`, `SESSION_TTL`, `FOLIO_ADMIN_EMAILS`, `FOLIO_OWNER_EMAILS`). Display fallbacks live in `assets/js/app.js` (`PRO_PRICE`, `PRO_REGULAR`, `PRO_DISCOUNT`, `REVOLUT_FALLBACK`) and shared copy in `assets/js/site.js`.
 - **Templates (free):** `premiumTemplate`, `editorialTemplate`, `atsTemplate` in `assets/js/app.js`; CSS under the `CV-TEMPLATES` banners in `assets/css/app.css`.

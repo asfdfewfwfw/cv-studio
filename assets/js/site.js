@@ -570,7 +570,7 @@
           <h3>Meet Fenn,<br>your unfair advantage.</h3>
           <ul>
             <li>${icon('check')}Sign in on any device — your name follows you</li>
-            <li>${icon('check')}All 10 templates, every accent, no payment</li>
+            <li>${icon('check')}All 10 templates and every accent with a free account</li>
             <li>${icon('check')}Your CV stays in this browser — never uploaded</li>
           </ul>
           <blockquote>&ldquo;Made my account, rebuilt my CV in 12 minutes, had an interview invite by Friday.&rdquo;<cite>— Noor, product designer</cite></blockquote>
@@ -581,7 +581,7 @@
             <button type="button" role="tab" data-auth-tab="register">Create account</button>
           </div>
           <h2 id="fxAuthTitle">Welcome back</h2>
-          <p class="fx-auth-sub" id="fxAuthSub">Log in to keep your name on every device. Every feature is free either way.</p>
+          <p class="fx-auth-sub" id="fxAuthSub">Log in to unlock all 10 templates and keep your name on every device.</p>
           <form id="fxAuthForm" novalidate>
             <div class="fx-field" id="fxNameField" hidden>
               <label for="fxAuthName">Full name</label>
@@ -679,7 +679,7 @@
     $('#fxPassHint').hidden = !register;
     $('#fxAuthTitle').textContent = register ? 'Create your account' : 'Welcome back';
     $('#fxAuthSub').textContent = register
-      ? 'One account keeps your name on every device. No payment, ever.'
+      ? 'A free account unlocks all 10 templates, on every device.'
       : 'Log in to your free Folio account.';
     $('#fxAuthSubmit').textContent = register ? 'Create free account' : 'Log in';
     $('#fxAuthFoot').innerHTML = register
@@ -748,52 +748,52 @@
     {
       id: 'code',
       keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
-      reply: 'No codes or keys needed \u2014 every feature is already unlocked. Open the editor and start writing.'
+      reply: 'No codes or keys needed. Create a free account and every template, accent and clean PDF unlocks immediately.'
     },
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'There is nothing to pay, so there is nothing to refund. Every template, accent colour and watermark-free PDF is free for everyone.'
+      reply: 'There is no payment at all, so there is nothing to refund. A free account unlocks all 10 templates and every accent.'
     },
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'There is no payment step. Folio is free \u2014 no card, no checkout, no subscription, nothing to cancel.'
+      reply: 'There is no payment step and no card field anywhere. A free account is all it takes to unlock every template and accent.'
     },
     {
       id: 'price',
       keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
-      reply: 'Free. All 10 templates, every accent colour and clean PDF exports, with no card, no trial clock and no subscription.'
+      reply: 'Free. Signed out you get 3 templates and downloads with a small footer watermark; a free account opens all 10 templates, every accent and clean PDFs. No card, no subscription.'
     },
     {
       id: 'pro',
       keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
-      reply: 'There is no Pro tier anymore. Everything it used to unlock \u2014 all 10 templates, every accent colour and watermark-free PDFs \u2014 is free for everyone, signed in or not.'
+      reply: 'Pro is the free account tier: sign in and all 10 templates, every accent colour and watermark-free PDFs unlock. No payment, nothing to cancel.'
     },
     {
       id: 'free',
       keys: ['free', 'trial', 'cost nothing', 'start'],
-      reply: 'Everything is free: the full editor, live A4 preview, all 10 templates, every accent colour, JSON backups and PDF downloads without a watermark.'
+      reply: 'Signed out: 3 templates (Premium, Editorial, ATS), the full editor, live A4 preview, JSON backups and PDF downloads with a small footer watermark. A free account removes the watermark and unlocks all 10 templates plus every accent.'
     },
     {
       id: 'templates',
       keys: ['template', 'theme', 'design', 'layout', 'ats', 'modern', 'bold', 'minimal', 'elegant', 'tech', 'executive', 'creative', 'editorial', 'premium'],
-      reply: 'There are 10 templates \u2014 Premium, Editorial, ATS, Modern, Bold, Minimal, Elegant, Tech, Executive and Creative. All free, all A4, all using the same CV data, switching instantly. See previews on the Templates page.'
+      reply: 'Ten templates: Premium, Editorial and ATS work without an account. Modern, Bold, Minimal, Elegant, Tech, Executive and Creative unlock with a free account. Same CV data, A4, instant switching.'
     },
     {
       id: 'pdf',
       keys: ['pdf', 'download', 'print', 'export', 'a4', 'save', 'paper'],
-      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. The export carries no watermark.'
+      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Signed out the PDF carries a small footer watermark; a free account removes it.'
     },
     {
       id: 'privacy',
       keys: ['privacy', 'private', 'data', 'safe', 'secure', 'stored', 'store', 'gdpr', 'track', 'tracking', 'server'],
-      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. A free account stores only your name, email and a salted password hash so your name follows you across devices. Export a backup before clearing browser data.'
+      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. A free account stores only your name, email and a salted password hash so your templates and name follow you across devices. Export a backup before clearing browser data.'
     },
     {
       id: 'account',
       keys: ['account', 'login', 'log in', 'sign in', 'register', 'sign up', 'signup', 'password', 'forgot'],
-      reply: 'Click Log in in the header to create a free account or sign in. Passwords are stored as salted scrypt hashes and sessions use an HttpOnly cookie. Your CV stays in this browser; the account only keeps your name on other devices.'
+      reply: 'Click Log in in the header to create a free account or sign in. A free account unlocks all 10 templates and every accent, and passwords are stored as salted scrypt hashes with an HttpOnly session cookie. Your CV stays in this browser.'
     },
     {
       id: 'dark',
