@@ -41,9 +41,20 @@
     refresh: $('#admRefresh'),
     auto: $('#admAuto'),
     updated: $('#admUpdated'),
-    toast: $('#admToast')
+    toast: $('#admToast'),
+    tokenForm: $('#admTokenForm'),
+    tokenInput: $('#admToken'),
+    tokenError: $('#admTokenError'),
+    tokenBtn: $('#admTokenBtn'),
+    usersCard: $('#admUsersCard')
   };
 
+  const TOKEN_KEY = 'folio.admin.token';
+  /* 'server' = self-hosted server.py (session + admin role).
+     'token'  = static Netlify deploy, where the panel talks to the
+                Netlify Function with FOLIO_ADMIN_TOKEN in a header. */
+  let mode = 'server';
+  let adminToken = '';
   let me = null;
   let overview = null;
   let query = '';
@@ -67,6 +78,7 @@
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(options.body);
     }
+    if (adminToken) opts.headers['x-folio-admin'] = adminToken;
     try {
       const res = await fetch(path, opts);
       let data = null;
@@ -160,7 +172,13 @@
   function showGate(title, text, opts = {}){
     els.gateTitle.textContent = title;
     els.gateText.textContent = text;
-    els.loginForm.hidden = opts.login === false;
+    if (mode === 'token'){
+      els.loginForm.hidden = true;
+      els.tokenForm.hidden = false;
+    } else {
+      els.loginForm.hidden = opts.login === false;
+      els.tokenForm.hidden = true;
+    }
     if (els.retry) els.retry.hidden = opts.retry !== true;
     els.loginError.hidden = true;
     els.loginError.textContent = '';
@@ -168,6 +186,12 @@
   }
 
   function syncHeader(){
+    if (mode === 'token'){
+      els.who.textContent = adminToken ? 'Admin token' : '';
+      els.who.hidden = !adminToken;
+      els.logout.hidden = !adminToken;
+      return;
+    }
     if (me && me.role === 'admin'){
       els.who.textContent = `${me.name} · ${me.email}`;
       els.who.hidden = false;
@@ -181,6 +205,44 @@
       els.who.textContent = '';
       els.logout.hidden = true;
     }
+  }
+
+  function readToken(){
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (err){ return ''; }
+  }
+
+  function writeToken(value){
+    try {
+      if (value) localStorage.setItem(TOKEN_KEY, value);
+      else localStorage.removeItem(TOKEN_KEY);
+    } catch (err){ /* storage blocked - the token lives for this page only */ }
+  }
+
+  async function boot(){
+    showOnly('loading');
+    const health = await api('/api/health');
+    const paid = health.ok && health.data && health.data.paid === true && health.data.free !== true;
+    if (!paid){
+      mode = 'server';
+      els.tokenForm.hidden = true;
+      await checkSession();
+      return;
+    }
+    mode = 'token';
+    els.loginForm.hidden = true;
+    els.usersCard.hidden = true;
+    if (els.statUsers) els.statUsers.closest('.adm-stat').hidden = true;
+    if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
+    if (els.statFree) els.statFree.closest('.adm-stat').hidden = true;
+    adminToken = readToken();
+    if (!adminToken){
+      syncHeader();
+      showGate('Admin token required', 'This site runs on Netlify Functions. Paste the FOLIO_ADMIN_TOKEN value set in Netlify to review payments.', { login: false });
+      return;
+    }
+    syncHeader();
+    showOnly('app');
+    await loadOverview();
   }
 
   async function checkSession(){
@@ -211,22 +273,44 @@
   }
 
   async function loadOverview(silent){
-    if (busy) return;
+    if (busy) return false;
     busy = true;
     if (!silent && els.refresh) els.refresh.disabled = true;
-    const res = await api('/api/admin/overview');
+    const res = mode === 'token'
+      ? await api('/api/admin/payments')
+      : await api('/api/admin/overview');
     busy = false;
     if (els.refresh) els.refresh.disabled = false;
+    if (res.ok && mode === 'token'){
+      const rows = Array.isArray(res.data.payments) ? res.data.payments : [];
+      overview = {
+        payments: rows,
+        users: [],
+        stats: {
+          revenueCents: rows.filter(r => r.status === 'paid').reduce((sum, r) => sum + (Number(r.amountCents) || 0), 0),
+          awaitingPayments: rows.filter(r => r.status === 'submitted').length
+        }
+      };
+      render();
+      return true;
+    }
     if (!res.ok){
       if (res.status === 401 || res.status === 403){
+        if (mode === 'token'){
+          adminToken = '';
+          writeToken('');
+          syncHeader();
+          showGate('Admin token rejected', 'That token was not accepted. Paste the FOLIO_ADMIN_TOKEN value from Netlify and try again.', { login: false });
+          return false;
+        }
         me = null;
         syncHeader();
         showGate(res.status === 403 ? 'Admin access required' : 'Admin sign in', res.data.error || 'Your session ended. Sign in again.', { login: res.status === 401 });
-        return;
+        return false;
       }
       toast(res.data.error || 'Could not load the admin overview.', true);
       if (!overview) showGate('Could not load admin data', res.data.error || 'The server did not return the overview. Refresh to try again.', { login: false, retry: true });
-      return;
+      return false;
     }
     overview = res.data;
     render();
@@ -237,6 +321,7 @@
         syncHeader();
       }
     }
+    return true;
   }
 
   /* ---------- Rendering ---------- */
@@ -275,8 +360,8 @@
     const created = fmtDate(p.createdAt);
     const paid = fmtDate(p.paidAt);
     return `<tr>
-      <td><span class="adm-mono adm-strong">${esc(p.reference)}</span><span class="adm-note">#${p.id} · ${esc(p.provider || 'revolut')}</span></td>
-      <td><span class="adm-strong">${esc(p.userName || '—')}</span><span class="adm-note">${esc(p.userEmail || '')} · user #${p.userId}</span></td>
+      <td><span class="adm-mono adm-strong">${esc(p.reference)}</span><span class="adm-note">${p.id ? '#' + p.id + ' · ' : ''}${esc(p.provider || 'revolut')}</span></td>
+      <td><span class="adm-strong">${esc(p.userName || p.payerName || '—')}</span><span class="adm-note">${esc(p.userEmail || '')}${Number.isInteger(p.userId) && p.userId > 0 ? ' · user #' + p.userId : ''}</span></td>
       <td><span class="adm-strong">${esc(money(p.amountCents, p.currency))}</span></td>
       <td>${statusBadge(p.status)}</td>
       <td>${payer ? `<span class="adm-note" style="margin-top:0;color:var(--ink-2);">${esc(payer)}</span>` : '<span class="adm-muted">—</span>'}</td>
@@ -321,7 +406,7 @@
     els.usersEmpty.textContent = users.length ? 'No accounts match this filter.' : 'No accounts yet.';
 
     const now = new Date();
-    els.updated.textContent = `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${query ? ` · filter: “${query}”` : ''} · ${payments.length} payment${payments.length === 1 ? '' : 's'}, ${users.length} account${users.length === 1 ? '' : 's'}`;
+    els.updated.textContent = `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${query ? ` · filter: “${query}”` : ''} · ${payments.length} payment${payments.length === 1 ? '' : 's'}${mode === 'token' ? '' : `, ${users.length} account${users.length === 1 ? '' : 's'}`}`;
   }
 
   /* ---------- Actions ---------- */
@@ -336,6 +421,13 @@
     if (allButtons.length) allButtons.forEach(b => { if (!b.dataset.keepDisabled) b.disabled = false; });
     if (!res.ok){
       if (res.status === 401 || res.status === 403){
+        if (mode === 'token'){
+          adminToken = '';
+          writeToken('');
+          syncHeader();
+          showGate('Admin token rejected', 'That token was not accepted. Paste the FOLIO_ADMIN_TOKEN value from Netlify and try again.', { login: false });
+          return false;
+        }
         me = null;
         syncHeader();
         showGate(res.status === 403 ? 'Admin access required' : 'Admin sign in', res.data.error || 'Your session ended. Sign in again.', { login: res.status === 401 });
@@ -355,6 +447,23 @@
     if (!btn || btn.disabled || busy) return;
     const act = btn.dataset.act;
     const id = Number(btn.dataset.id);
+    const ref = btn.dataset.ref || '';
+
+    /* Netlify Functions key payments by reference, not by row id. */
+    if (mode === 'token'){
+      if (act === 'approve' || act === 'reject'){
+        if (!ref) return;
+        const verb = act === 'approve' ? 'Approve' : 'Reject';
+        if (!confirm(`${verb} payment ${ref}?\n\n${act === 'approve' ? 'The account moves to Folio Pro immediately.' : 'The request is canceled. The user can start a new Revolut payment.'}`)) return;
+        await runAction(
+          btn,
+          () => api('/api/admin/' + act, { method: 'POST', body: { reference: ref } }),
+          act === 'approve' ? 'Payment approved.' : 'Payment rejected.'
+        );
+      }
+      return;
+    }
+
     if (!Number.isInteger(id) || id <= 0) return;
 
     if (act === 'approve'){
@@ -420,10 +529,47 @@
   });
 
   if (els.retry){
-    els.retry.addEventListener('click', () => { checkSession(); });
+    els.retry.addEventListener('click', () => { boot(); });
+  }
+
+  if (els.tokenForm){
+    els.tokenForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const value = els.tokenInput.value.trim();
+      if (!value){
+        els.tokenError.textContent = 'Paste the admin token first.';
+        els.tokenError.hidden = false;
+        els.tokenInput.focus();
+        return;
+      }
+      adminToken = value;
+      writeToken(value);
+      els.tokenInput.value = '';
+      els.tokenError.hidden = true;
+      els.tokenBtn.disabled = true;
+      els.tokenBtn.textContent = 'Checking?';
+      syncHeader();
+      showOnly('app');
+      const ok = await loadOverview();
+      els.tokenBtn.disabled = false;
+      els.tokenBtn.textContent = 'Unlock panel';
+      if (!ok && mode === 'token'){
+        adminToken = '';
+        writeToken('');
+        syncHeader();
+      }
+    });
   }
 
   els.logout.addEventListener('click', async () => {
+    if (mode === 'token'){
+      adminToken = '';
+      writeToken('');
+      overview = null;
+      syncHeader();
+      showGate('Admin token required', 'The token was cleared from this browser. Paste it again to review payments.', { login: false });
+      return;
+    }
     els.logout.disabled = true;
     await api('/api/auth/logout', { method: 'POST', body: {} });
     els.logout.disabled = false;
@@ -466,5 +612,5 @@
 
   initTheme();
   startAutoRefresh();
-  checkSession();
+  boot();
 })();

@@ -223,7 +223,7 @@
     const base = document.title;
     const lines = [
       'Folio — Your CV deserves better',
-      'All 10 templates, free — no card needed',
+      'All 10 templates with Pro — €9.99 once',
       'Get shortlisted with Folio'
     ];
     let hiddenTimer = null;
@@ -513,7 +513,7 @@
         return;
       }
       const proActive = user.plan === 'pro';
-      const planLabel = freeSite ? 'All features unlocked' : proActive ? 'Folio Pro — active' : 'Free plan';
+      const planLabel = freeSite ? 'All features unlocked' : proActive ? 'Folio Pro — active' : 'Free · 3 templates';
       slot.innerHTML = `<div class="fx-account">
         <button type="button" class="fx-account-btn" data-account-toggle aria-haspopup="true" aria-expanded="false" title="Account menu">
           <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
@@ -527,7 +527,7 @@
           </div>
           <span class="fx-account-plan${proActive || freeSite ? ' is-pro' : ''}">${icon(freeSite || proActive ? 'crown' : 'user')}${planLabel}</span>
           <a href="app.html">${icon('file')}Open editor</a>
-          ${freeSite ? '' : `<a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Upgrade to Pro'}</a>`}
+          ${freeSite ? '' : `<a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Unlock Pro — €9.99'}</a>`}
           ${user.role === 'admin' ? `<a href="admin.html">${icon('shield')}Admin panel</a>` : ''}
           <a href="pricing.html">${icon('layers')}Plans &amp; pricing</a>
           <button type="button" data-auth-logout>${icon('logout')}Log out</button>
@@ -570,7 +570,7 @@
           <h3>Meet Fenn,<br>your unfair advantage.</h3>
           <ul>
             <li>${icon('check')}Sign in on any device — your name follows you</li>
-            <li>${icon('check')}All 10 templates and every accent with a free account</li>
+            <li>${icon('check')}All 10 templates and every accent with Pro</li>
             <li>${icon('check')}Your CV stays in this browser — never uploaded</li>
           </ul>
           <blockquote>&ldquo;Made my account, rebuilt my CV in 12 minutes, had an interview invite by Friday.&rdquo;<cite>— Noor, product designer</cite></blockquote>
@@ -679,7 +679,7 @@
     $('#fxPassHint').hidden = !register;
     $('#fxAuthTitle').textContent = register ? 'Create your account' : 'Welcome back';
     $('#fxAuthSub').textContent = register
-      ? 'A free account unlocks all 10 templates, on every device.'
+      ? 'Pro unlocks all 10 templates, on every device.'
       : 'Log in to your free Folio account.';
     $('#fxAuthSubmit').textContent = register ? 'Create free account' : 'Log in';
     $('#fxAuthFoot').innerHTML = register
@@ -748,52 +748,52 @@
     {
       id: 'code',
       keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
-      reply: 'No codes or keys needed. Create a free account and every template, accent and clean PDF unlocks immediately.'
+      reply: 'No codes or keys needed. Create a free account, pay €9.99 once by Revolut or bank transfer, submit the reference, and Pro activates on your account.'
     },
     {
       id: 'refund',
       keys: ['refund', 'money back', 'guarantee', 'cancel'],
-      reply: 'There is no payment at all, so there is nothing to refund. A free account unlocks all 10 templates and every accent.'
+      reply: 'Pro is €9.99 once, so there is no subscription to refund. If the transfer was taken twice, send the references to support@folio.cv and the duplicate is returned.'
     },
     {
       id: 'payment',
       keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
-      reply: 'There is no payment step and no card field anywhere. A free account is all it takes to unlock every template and accent.'
+      reply: 'Pay by Revolut or a normal bank transfer — no card field, nothing stored. Open the editor, pick a locked template, and the paywall gives you the amount, the account details and a payment reference.'
     },
     {
       id: 'price',
       keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
-      reply: 'Free. Signed out you get 3 templates and downloads with a small footer watermark; a free account opens all 10 templates, every accent and clean PDFs. No card, no subscription.'
+      reply: '€9.99 once. Signed out you get 3 templates and downloads with a small footer watermark; Pro opens all 10 templates, every accent and clean PDFs. No subscription, no renewals.'
     },
     {
       id: 'pro',
       keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
-      reply: 'Pro is the free account tier: sign in and all 10 templates, every accent colour and watermark-free PDFs unlock. No payment, nothing to cancel.'
+      reply: 'Pro is €9.99 once, tied to your Folio account: all 10 templates, every accent colour and watermark-free PDFs. Pay by Revolut or bank transfer, submit the reference, and it switches on after verification. Nothing to cancel.'
     },
     {
       id: 'free',
       keys: ['free', 'trial', 'cost nothing', 'start'],
-      reply: 'Signed out: 3 templates (Premium, Editorial, ATS), the full editor, live A4 preview, JSON backups and PDF downloads with a small footer watermark. A free account removes the watermark and unlocks all 10 templates plus every accent.'
+      reply: 'Signed out: 3 templates (Premium, Editorial, ATS), the full editor, live A4 preview, JSON backups and PDF downloads with a small footer watermark. Pro removes the watermark and unlocks all 10 templates plus every accent.'
     },
     {
       id: 'templates',
       keys: ['template', 'theme', 'design', 'layout', 'ats', 'modern', 'bold', 'minimal', 'elegant', 'tech', 'executive', 'creative', 'editorial', 'premium'],
-      reply: 'Ten templates: Premium, Editorial and ATS work without an account. Modern, Bold, Minimal, Elegant, Tech, Executive and Creative unlock with a free account. Same CV data, A4, instant switching.'
+      reply: 'Ten templates: Premium, Editorial and ATS work without an account. Modern, Bold, Minimal, Elegant, Tech, Executive and Creative are part of Pro. Same CV data, A4, instant switching.'
     },
     {
       id: 'pdf',
       keys: ['pdf', 'download', 'print', 'export', 'a4', 'save', 'paper'],
-      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Signed out the PDF carries a small footer watermark; a free account removes it.'
+      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Signed out the PDF carries a small footer watermark; Pro removes it.'
     },
     {
       id: 'privacy',
       keys: ['privacy', 'private', 'data', 'safe', 'secure', 'stored', 'store', 'gdpr', 'track', 'tracking', 'server'],
-      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. A free account stores only your name, email and a salted password hash so your templates and name follow you across devices. Export a backup before clearing browser data.'
+      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. An account stores only your name, email, a salted password hash and your payment references, so Pro and your name follow you across devices. Export a backup before clearing browser data.'
     },
     {
       id: 'account',
       keys: ['account', 'login', 'log in', 'sign in', 'register', 'sign up', 'signup', 'password', 'forgot'],
-      reply: 'Click Log in in the header to create a free account or sign in. A free account unlocks all 10 templates and every accent, and passwords are stored as salted scrypt hashes with an HttpOnly session cookie. Your CV stays in this browser.'
+      reply: 'Click Log in in the header to create a free account or sign in. Pro unlocks all 10 templates and every accent, and passwords are stored as salted scrypt hashes with an HttpOnly session cookie. Your CV stays in this browser.'
     },
     {
       id: 'dark',

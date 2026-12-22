@@ -5,10 +5,33 @@ export const config = { path: '/api/*' };
 
 const USERS = 'folio-users';
 const SESSIONS = 'folio-sessions';
+const PAYMENTS = 'folio-payments';
 const COOKIE = 'folio_session';
 const SESSION_TTL = 60 * 60 * 24 * 30;
 const MAX_BODY = 8 * 1024;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const REF_RE = /^REV-[A-F0-9]{8}$/;
+
+/* One price, one payment, no subscription. Change the cents and every surface
+   (paywall, /api/billing, health) follows. */
+const PRICE_CENTS = 999;
+const CURRENCY = 'EUR';
+const PRICE_LABEL = '\u20ac9.99';
+
+const REVOLUT = {
+  link: (process.env.FOLIO_REVOLUT_LINK || 'https://revolut.me/vinced08').trim(),
+  bank: 'Revolut',
+  holder: (process.env.FOLIO_REVOLUT_HOLDER || 'Vince d').trim(),
+  iban: (process.env.FOLIO_REVOLUT_IBAN || 'NL78REVO4930565251').replace(/\s+/g, '').toUpperCase()
+};
+
+/* Accounts listed here are Pro without paying - the site owner, mostly. */
+const OWNER_EMAILS = String(process.env.FOLIO_OWNER_EMAILS || '')
+  .split(',')
+  .map(value => value.trim().toLowerCase())
+  .filter(Boolean);
+
+const ADMIN_TOKEN = String(process.env.FOLIO_ADMIN_TOKEN || '').trim();
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -20,14 +43,39 @@ const json = (body, status = 200, extra = {}) =>
 
 const users = () => getStore({ name: USERS, consistency: 'strong' });
 const sessions = () => getStore({ name: SESSIONS, consistency: 'strong' });
+const payments = () => getStore({ name: PAYMENTS, consistency: 'strong' });
+
+const planOf = user => (user && user.plan === 'pro' ? 'pro' : 'free');
 
 const publicUser = user => ({
   id: user.id,
   name: user.name,
   email: user.email,
   createdAt: user.createdAt,
-  plan: 'pro',
+  plan: planOf(user),
   role: user.role === 'admin' ? 'admin' : 'user'
+});
+
+const publicPayment = payment => ({
+  reference: payment.reference,
+  provider: payment.provider,
+  userEmail: payment.email || '',
+  userId: payment.userId || 0,
+  amountCents: payment.amountCents,
+  currency: payment.currency,
+  amountLabel: payment.amountLabel,
+  status: payment.status,
+  payerName: payment.payerName || '',
+  note: payment.note || '',
+  createdAt: payment.createdAt,
+  updatedAt: payment.updatedAt,
+  paidAt: payment.paidAt || null
+});
+
+const pricePayload = () => ({
+  amountCents: PRICE_CENTS,
+  currency: CURRENCY,
+  label: PRICE_LABEL
 });
 
 const normalizeEmail = value => String(value || '').trim().toLowerCase();
@@ -126,6 +174,32 @@ function clientIp(req) {
     'unknown';
 }
 
+function nowIso() {
+  return new Date().toISOString();
+}
+
+async function userPayments(user) {
+  const refs = Array.isArray(user.payments) ? user.payments.slice(-20).reverse() : [];
+  if (!refs.length) return [];
+  const rows = await Promise.all(refs.map(ref => payments().get(ref, { type: 'json' }).catch(() => null)));
+  return rows.filter(Boolean).map(publicPayment);
+}
+
+async function savePayment(user, payment) {
+  await payments().setJSON(payment.reference, payment);
+  const refs = Array.isArray(user.payments) ? user.payments.slice() : [];
+  if (!refs.includes(payment.reference)) refs.push(payment.reference);
+  const next = { ...user, payments: refs.slice(-60) };
+  await users().setJSON(user.email, next);
+  return next;
+}
+
+async function grantPro(user, payment) {
+  const next = { ...user, plan: 'pro', planStartedAt: nowIso(), planSource: payment ? 'revolut' : 'owner' };
+  await users().setJSON(next.email, next);
+  return next;
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -133,7 +207,15 @@ export default async (req) => {
   if (!sameOrigin(req)) return json({ error: 'Cross-site request blocked.' }, 403);
 
   if (path === '/api/health' && req.method === 'GET') {
-    return json({ ok: true, service: 'folio', free: true, accounts: true });
+    return json({
+      ok: true,
+      service: 'folio',
+      free: false,
+      accounts: true,
+      paid: true,
+      proBundle: 'static',
+      price: pricePayload()
+    });
   }
 
   if (path === '/api/auth/me' && req.method === 'GET') {
@@ -170,7 +252,9 @@ export default async (req) => {
       email,
       salt,
       hash: hashPassword(password, salt),
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso(),
+      plan: OWNER_EMAILS.includes(email) ? 'pro' : 'free',
+      payments: [],
       role: 'user'
     };
     await store.setJSON(email, user);
@@ -189,9 +273,12 @@ export default async (req) => {
     if (throttled(`login:${clientIp(req)}:${email}`, 8, 5 * 60 * 1000)) {
       return json({ error: 'Too many attempts. Wait five minutes and try again.' }, 429);
     }
-    const user = await users().get(email, { type: 'json' });
+    let user = await users().get(email, { type: 'json' });
     if (!user || !sameHash(hashPassword(password, user.salt), user.hash)) {
       return json({ error: 'Wrong email or password.', field: 'password' }, 401);
+    }
+    if (OWNER_EMAILS.includes(email) && planOf(user) !== 'pro') {
+      user = await grantPro(user, null);
     }
     const token = await createSession(email);
     return json({ user: publicUser(user) }, 200, { 'set-cookie': sessionCookie(token) });
@@ -201,6 +288,171 @@ export default async (req) => {
     const token = parseCookies(req.headers.get('cookie'))[COOKIE];
     if (token) await sessions().delete(tokenKey(token)).catch(() => {});
     return json({ ok: true }, 200, { 'set-cookie': clearCookie });
+  }
+
+  if (path === '/api/billing' && req.method === 'GET') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Not signed in.' }, 401);
+    return json({
+      ok: true,
+      user: publicUser(found.user),
+      payments: await userPayments(found.user),
+      revolut: { ...REVOLUT, ...pricePayload() },
+      price: pricePayload()
+    });
+  }
+
+  if (path === '/api/billing/revolut/start' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Not signed in.' }, 401);
+    if (planOf(found.user) === 'pro') {
+      return json({ error: "You're already on Pro.", code: 'already_pro' }, 409);
+    }
+    const rows = await userPayments(found.user);
+    const submitted = rows.find(row => row.status === 'submitted');
+    if (submitted) {
+      return json({
+        error: 'You already submitted a Revolut payment - it is waiting for approval.',
+        code: 'awaiting_approval',
+        reference: submitted.reference
+      }, 409);
+    }
+    const reference = 'REV-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    const now = nowIso();
+    const payment = {
+      reference,
+      provider: 'revolut',
+      amountCents: PRICE_CENTS,
+      currency: CURRENCY,
+      amountLabel: PRICE_LABEL,
+      status: 'pending',
+      email: found.user.email,
+      userId: found.user.id,
+      createdAt: now,
+      updatedAt: now
+    };
+    await savePayment(found.user, payment);
+    return json({
+      ok: true,
+      provider: 'revolut',
+      url: REVOLUT.link,
+      link: REVOLUT.link,
+      bank: REVOLUT.bank,
+      holder: REVOLUT.holder,
+      iban: REVOLUT.iban,
+      reference,
+      payment: publicPayment(payment),
+      amountLabel: PRICE_LABEL,
+      ...pricePayload()
+    });
+  }
+
+  if (path === '/api/billing/revolut/confirm' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Not signed in.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    const payerName = String(parsed.data.payerName || '').trim().slice(0, 80);
+    const note = String(parsed.data.note || '').trim().slice(0, 300);
+    if (!REF_RE.test(reference)) {
+      return json({ error: "That doesn't look like a Revolut reference (expected REV-XXXXXXXX)." }, 400);
+    }
+    if (planOf(found.user) === 'pro') {
+      return json({ error: "You're already on Pro.", code: 'already_pro' }, 409);
+    }
+    const payment = await payments().get(reference, { type: 'json' });
+    if (!payment || payment.userId !== found.user.id) {
+      return json({ error: 'Payment reference not found for this account. Start a new Revolut payment first.' }, 404);
+    }
+    if (payment.status === 'paid') return json({ error: 'This payment reference was already used.' }, 409);
+    if (payment.status === 'submitted') {
+      return json({ error: 'This payment is already submitted and waiting for approval.', code: 'awaiting_approval' }, 409);
+    }
+    if (payment.status !== 'pending') {
+      return json({ error: `This payment is ${payment.status} - start a new Revolut payment.` }, 400);
+    }
+    const now = nowIso();
+    const updated = { ...payment, status: 'submitted', payerName, note, updatedAt: now };
+    await payments().setJSON(reference, updated);
+    return json({
+      ok: true,
+      pendingApproval: true,
+      awaitingApproval: true,
+      payment: publicPayment(updated),
+      user: publicUser(found.user),
+      message: 'Payment submitted - an admin verifies it and activates Pro.'
+    });
+  }
+
+  if (path === '/api/billing/revolut/cancel' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Not signed in.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Missing Revolut payment reference.' }, 400);
+    const payment = await payments().get(reference, { type: 'json' });
+    if (!payment || payment.userId !== found.user.id) return json({ error: 'Payment reference not found.' }, 404);
+    if (payment.status === 'paid') return json({ error: 'A paid reference cannot be cancelled.' }, 409);
+    const updated = { ...payment, status: 'canceled', updatedAt: nowIso() };
+    await payments().setJSON(reference, updated);
+    return json({ ok: true, payment: publicPayment(updated) });
+  }
+
+  /* Admin: manual approval of Revolut transfers. Token goes in the header,
+     never the query string, so it stays out of access logs. */
+  const adminToken = req.headers.get('x-folio-admin') || '';
+  const adminOk = ADMIN_TOKEN && adminToken && crypto.timingSafeEqual(
+    Buffer.from(adminToken.padEnd(64).slice(0, 64)),
+    Buffer.from(ADMIN_TOKEN.padEnd(64).slice(0, 64))
+  );
+
+  if (path === '/api/admin/payments' && req.method === 'GET') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const listed = await payments().list({ prefix: 'REV-' });
+    const rows = await Promise.all(
+      listed.blobs.map(entry => payments().get(entry.key, { type: 'json' }).catch(() => null))
+    );
+    return json({
+      ok: true,
+      price: pricePayload(),
+      payments: rows
+        .filter(Boolean)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .slice(0, 200)
+        .map(publicPayment)
+    });
+  }
+
+  if (path === '/api/admin/approve' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    const payment = await payments().get(reference, { type: 'json' });
+    if (!payment) return json({ error: 'Unknown payment reference.' }, 404);
+    if (payment.status === 'paid') return json({ error: 'Already approved.' }, 409);
+    const user = await users().get(payment.email, { type: 'json' });
+    if (!user) return json({ error: 'Account for this payment no longer exists.' }, 404);
+    const now = nowIso();
+    const updated = { ...payment, status: 'paid', paidAt: now, updatedAt: now };
+    await payments().setJSON(reference, updated);
+    await grantPro(user, updated);
+    return json({ ok: true, payment: publicPayment(updated) });
+  }
+
+  if (path === '/api/admin/reject' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    const payment = await payments().get(reference, { type: 'json' });
+    if (!payment) return json({ error: 'Unknown payment reference.' }, 404);
+    if (payment.status === 'paid') return json({ error: 'A paid reference cannot be rejected.' }, 409);
+    const updated = { ...payment, status: 'canceled', updatedAt: nowIso() };
+    await payments().setJSON(reference, updated);
+    return json({ ok: true, payment: publicPayment(updated) });
   }
 
   return json({ error: 'Not found.' }, 404);

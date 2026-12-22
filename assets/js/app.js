@@ -36,9 +36,7 @@
   // the actual Pro access is decided by the server account plan.
   const DEFAULT_ACCENT = '#b08d4c';
   const PRO_PRICE = '€9.99';
-  const PRO_REGULAR = '€29';
-  const PRO_DISCOUNT = '66%';
-  const REVOLUT_FALLBACK = {
+      const REVOLUT_FALLBACK = {
     bank: 'Revolut',
     holder: 'Vince d',
     iban: 'NL78REVO4930565251',
@@ -269,6 +267,10 @@
      Until then the public bundle is the only safe default: asking a static host for
      /api/pro/bundle.js just produces a 404. */
   let serverGated = false;
+  /* Where the template code lives. 'static' means the bundle is a plain asset and
+     the plan gate is the only lock - the Netlify build. 'server' means the backend
+     serves it only to Pro accounts. */
+  let proBundleSource = 'static';
   let proBundle = null;
   let proBundlePromise = null;
   let authGeneration = 0;
@@ -370,7 +372,7 @@
         ? 'All 10 templates and every accent are free — no payment, no watermark.'
         : proActive
           ? 'All 10 templates and every accent are unlocked on your account.'
-          : '3 templates and the gold accent are free, unlimited and downloadable. <button type="button" class="link-btn" data-action="open-pro">Create a free account to unlock all 10 templates and every accent</button>'}</p>
+          : '3 templates and the gold accent are free, unlimited and downloadable. <button type="button" class="link-btn" data-action="open-pro">Unlock all 10 templates and every accent for ' + PRO_PRICE + ' once</button>'}</p>
 
       <div class="accent-row">
         <span class="lbl">Accent</span>
@@ -571,7 +573,7 @@
           <button type="button" class="foot-danger" data-action="reset-all">Clear all</button>
         </div>
         <p>Your CV stays in this browser.${serverFree || staticFree
-          ? ' A free account unlocks all 10 templates and keeps your name on other devices; the CV itself is never uploaded.'
+          ? ' Pro unlocks all 10 templates and follows your account on other devices; the CV itself is never uploaded.'
           : ' Only your account email and plan are stored on the Folio server.'}<br>
         <a href="pricing.html">${serverFree || staticFree ? 'Free account — all 10 templates, no payment' : 'Folio Pro — one payment, tied to your account'}</a></p>
       </div>
@@ -1259,8 +1261,8 @@
     if (btn && label){
       btn.hidden = staticFree;
       btn.classList.toggle('is-pro', on);
-      label.textContent = staticFree ? 'All features free' : on ? 'Pro active' : 'Unlock all templates';
-      btn.title = on ? 'Manage Pro' : 'Unlock all templates';
+      label.textContent = staticFree ? 'All features free' : on ? 'Pro active' : 'Unlock Pro — ' + PRO_PRICE;
+      btn.title = on ? 'Manage Pro' : 'Unlock all templates for ' + PRO_PRICE + ' once';
     }
     const pill = $('#planPill');
     if (pill){
@@ -1383,7 +1385,7 @@
     let promise = null;
     promise = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = (staticFree || serverFree || !serverGated) ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
+      script.src = (staticFree || serverFree || proBundleSource !== 'server' || !serverGated) ? STATIC_PRO_BUNDLE : '/api/pro/bundle.js';
       script.async = true;
       script.onload = () => {
         if (script.isConnected) script.remove();
@@ -1443,7 +1445,11 @@
     }
 
     syncProUI();
-    if (wasPro !== nowPro || changed){
+    /* A second applyAuthUser can land while the first is awaiting the template
+       bundle; that one bails on the generation check, so the plan change never
+       reached the DOM. Repair it here instead of trusting the transition flag. */
+    const staleGate = nowPro && !!editor.querySelector('.tpl.locked');
+    if (wasPro !== nowPro || changed || staleGate){
       renderEditor();
       renderPreview();
       if (changed) saveNow();
@@ -1493,7 +1499,6 @@
   function paywallOfferHTML(){
     const signedIn = !!authUser;
     const pay = revolutDetails();
-    const launchPrice = pay.amountLabel === PRO_PRICE;
     const primary = signedIn
       ? `<button type="button" class="btn btn-gold btn-block" data-pay="checkout" data-autofocus>Continue to Revolut payment — ${esc(pay.amountLabel)}</button>`
       : `<button type="button" class="btn btn-gold btn-block" data-pay="login" data-autofocus>Log in or create a free account to upgrade</button>`;
@@ -1511,8 +1516,6 @@
       </ul>
       <div class="pay-price-row">
         <span class="pay-price">${esc(pay.amountLabel)}</span>
-        ${launchPrice ? `<s class="pay-price-was">${esc(PRO_REGULAR)}</s>
-        <span class="pay-save">${esc(PRO_DISCOUNT)} off</span>` : ''}
         <span class="pay-price-note">one-time · no subscription</span>
       </div>
       ${primary}
@@ -1919,8 +1922,8 @@
       } else {
         note.classList.remove('is-pro');
         note.innerHTML = (serverFree || staticFree)
-          ? 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Create a free account for a clean PDF</button>.'
-          : 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Upgrade to Pro for a clean PDF</button>.';
+          ? 'Free version: your PDF gets a small footer watermark.'
+          : 'Free version: your PDF gets a small footer watermark. <button type="button" class="link-btn" id="printUpgrade">Unlock Pro for a clean PDF (' + PRO_PRICE + ' once)</button>.';
       }
     }
 
@@ -2095,6 +2098,7 @@
     const health = await backendHealth();
     if (health){
       serverGated = health.free !== true;
+      proBundleSource = health.proBundle === 'server' ? 'server' : 'static';
       if (health.free === true){
         const loaded = await loadExternalScript(STATIC_PRO_BUNDLE);
         const validBundle = loaded && window.FolioProBundle && window.FolioProBundle.templates && typeof window.FolioProBundle.templates === 'object';

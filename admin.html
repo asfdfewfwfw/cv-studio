@@ -66,6 +66,14 @@
       <button class="btn btn-gold adm-block" type="submit" id="admLoginBtn">Sign in</button>
     </form>
 
+    <form class="adm-login" id="admTokenForm" hidden novalidate>
+      <label for="admToken">Admin token</label>
+      <input id="admToken" name="token" type="password" autocomplete="off" required maxlength="200" placeholder="FOLIO_ADMIN_TOKEN">
+      <p class="adm-hint">Set once in Netlify as <code>FOLIO_ADMIN_TOKEN</code>. It is kept in this browser only.</p>
+      <p class="adm-error" id="admTokenError" role="alert" hidden></p>
+      <button class="btn btn-gold adm-block" type="submit" id="admTokenBtn">Unlock panel</button>
+    </form>
+
     <button type="button" class="btn btn-ghost adm-block" id="admRetry" hidden>Try again</button>
 
     <div class="adm-gate-foot">
@@ -115,7 +123,7 @@
       </div>
     </section>
 
-    <section class="adm-card">
+    <section class="adm-card" id="admUsersCard">
       <div class="adm-head">
         <div>
           <h2>User accounts</h2>
