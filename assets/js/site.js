@@ -340,7 +340,54 @@
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   let authUser = null;
 
+  /* Backend-less builds (GitHub Pages, Netlify, plain file server) have no
+     accounts: everything is unlocked locally. Probe once and hide auth UI
+     instead of letting the register form hit a missing /api and fail. */
+  const staticSite = { checked: false, value: false, promise: null };
+
+  function applyStaticMode(){
+    html.dataset.mode = 'static';
+    $$('[data-auth-slot]').forEach(slot => { slot.innerHTML = ''; });
+    $$('[data-auth-open]').forEach(el => {
+      const item = el.closest('li');
+      (item || el).hidden = true;
+    });
+  }
+
+  function isStaticSite(){
+    return staticSite.value;
+  }
+
+  function detectStaticSite(){
+    if (staticSite.promise) return staticSite.promise;
+    staticSite.checked = true;
+    staticSite.promise = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const res = await fetch('/api/health', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' },
+          signal: controller.signal
+        });
+        const type = res.headers.get('content-type') || '';
+        staticSite.value = !(res.ok && type.includes('application/json'));
+      } catch (err){
+        staticSite.value = true;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (staticSite.value) applyStaticMode();
+      return staticSite.value;
+    })();
+    return staticSite.promise;
+  }
+
   async function apiRequest(path, options = {}){
+    if (isStaticSite()){
+      return { ok: false, status: 0, data: { error: 'This build has no server — everything is unlocked locally.' } };
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options.timeoutMs || 15000);
     const opts = {
@@ -399,6 +446,10 @@
   }
 
   async function refreshAuth(forceNotify){
+    if (await detectStaticSite()){
+      applyUser(null, forceNotify === true);
+      return null;
+    }
     const res = await apiRequest('/api/auth/me');
     if (res.ok && res.data && res.data.user){
       return applyUser(res.data.user, forceNotify === true);
@@ -448,6 +499,10 @@
   }
 
   function renderAuthSlots(){
+    if (isStaticSite()){
+      applyStaticMode();
+      return;
+    }
     $$('[data-auth-slot]').forEach(slot => {
       const user = currentUser();
       if (!user){
@@ -645,6 +700,10 @@
   }
 
   function openAuth(mode){
+    if (isStaticSite()){
+      toast('This build has no accounts — Pro is already unlocked.', 'info');
+      return;
+    }
     if (!authModal) buildAuthModal();
     setAuthMode(mode || 'login');
     authLastFocus = document.activeElement;
@@ -1115,8 +1174,11 @@
   initTitleNudge();
   initGlobalDelegates();
   buildAuthModal();
-  updateAuthUI();
-  window.FolioAuth.ready = refreshAuth(false);
+  window.FolioAuth.ready = detectStaticSite().then(staticMode => {
+    updateAuthUI();
+    if (staticMode) return null;
+    return refreshAuth(false);
+  });
   initNav();
   buildChat();
   initReveal();

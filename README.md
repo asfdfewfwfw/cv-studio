@@ -79,6 +79,8 @@ Profile photos are supported by Premium, Modern, Bold, Tech, Executive and Creat
 
 **The server decides Pro.** `users.plan` (`free` | `pro`) is the only source of truth. The client never stores or trusts a Pro flag.
 
+**Static builds have no accounts.** When `/api/health` is missing or not JSON (GitHub Pages, Netlify, a plain file server), the site sets `html[data-mode="static"]`, loads `assets/js/pro-static.js`, unlocks every Pro feature locally and hides the login/register UI. No request ever reaches a non-existent `/api`, so the register form cannot fail with a server error.
+
 - **Accounts:** `POST /api/auth/register` (name, email, password ≥ 8 chars), `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`. Passwords are hashed with PBKDF2-HMAC-SHA256 (240,000 iterations, per-user salt). Sessions are random 256-bit tokens stored in SQLite; the `folio_session` cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, 30-day TTL (plus `Secure` when `FOLIO_COOKIE_SECURE=1`). Failed logins are rate-limited (8 per 5 min per IP+email); registration is capped per IP.
 - **What the server stores:** account name/email/password hash, plan, role, session metadata and payment records. **CV data stays in your browser** (`localStorage`), never uploaded.
 - **Price:** €9.99 one-time during the launch window (regular €29 after it). No subscription, no renewals. `plan_renews_at` stays `NULL` for Pro. The window is one fixed deadline shared by the site and the server: `OFFER_ENDS_AT` in `assets/js/site.js` and `FOLIO_OFFER_ENDS_AT` in `server.py` (default `2027-01-15T22:59:59Z`). When it passes, the countdown shows "ended", the price blocks switch to €29 and the server charges 2900 cents, so the price shown and the amount charged never disagree.
