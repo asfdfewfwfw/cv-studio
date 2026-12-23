@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Folio — Your CV deserves better</title>
-<meta name="description" content="Folio makes a CV that survives the 7-second scan: fill in your story once, switch between 10 sharp templates and export a clean A4 PDF. Three templates free without an account; Pro is €9.99 once for all 10 templates, every accent and clean PDFs. Your CV stays in your browser.">
+<title>Free CV Builder — 10 CV Templates, Clean A4 PDF | Folio</title>
+<meta name="description" content="Free CV builder with live A4 preview and clean PDF export. 3 templates free without an account; all 10, every accent and no watermark for €9.99 once.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="theme-color" content="#f6f3ec">
 <script>
 /* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
@@ -24,15 +25,20 @@
 </script>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://folio-cv-builder.netlify.app/">
-<meta property="og:title" content="Folio — Your CV deserves better">
-<meta property="og:description" content="10 recruiter-ready templates. Live A4 preview. Clean PDF export. Three templates free, all 10 with Pro — €9.99 once. Your CV stays in your browser.">
+<meta property="og:title" content="Free CV Builder — 10 CV Templates, Clean A4 PDF | Folio">
+<meta property="og:description" content="Free CV builder with live A4 preview and clean PDF export. 3 templates free without an account; all 10, every accent and no watermark for €9.99 once.">
 <meta property="og:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://folio-cv-builder.netlify.app/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Folio CV builder — 10 sharp CV templates, live A4 preview and clean PDF export">
 <meta property="og:site_name" content="Folio">
-<meta name="twitter:title" content="Folio — Your CV deserves better">
-<meta name="twitter:description" content="10 recruiter-ready templates. Live A4 preview. Clean PDF export. Three free, all 10 with Pro — €9.99 once.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free CV Builder — 10 CV Templates, Clean A4 PDF | Folio">
+<meta name="twitter:description" content="Free CV builder with live A4 preview and clean PDF export. 3 templates free without an account; all 10, every accent and no watermark for €9.99 once.">
 <meta name="twitter:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
+<meta name="twitter:image:alt" content="Folio CV builder — 10 sharp CV templates, live A4 preview and clean PDF export">
+<link rel="canonical" href="https://folio-cv-builder.netlify.app/">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/site.css">
@@ -45,7 +51,12 @@
       "@id": "https://folio-cv-builder.netlify.app/#organization",
       "name": "Folio",
       "url": "https://folio-cv-builder.netlify.app/",
-      "logo": "https://folio-cv-builder.netlify.app/assets/og-image.png",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://folio-cv-builder.netlify.app/assets/og-image.png",
+        "width": 1200,
+        "height": 630
+      },
       "sameAs": ["https://github.com/asfdfewfwfw/cv-studio"]
     },
     {
@@ -53,19 +64,110 @@
       "@id": "https://folio-cv-builder.netlify.app/#website",
       "url": "https://folio-cv-builder.netlify.app/",
       "name": "Folio CV Builder",
-      "description": "Build a CV that survives the 7-second scan: 10 sharp templates, live A4 preview and clean PDF export.",
+      "description": "Free online CV builder with 10 ATS-friendly templates, live A4 preview and clean PDF export.",
+      "inLanguage": "en",
       "publisher": { "@id": "https://folio-cv-builder.netlify.app/#organization" }
     },
     {
+      "@type": "WebPage",
+      "@id": "https://folio-cv-builder.netlify.app/#webpage",
+      "url": "https://folio-cv-builder.netlify.app/",
+      "name": "Free CV Builder — 10 CV Templates, Clean A4 PDF | Folio",
+      "description": "Free CV builder with live A4 preview and clean PDF export. 3 templates free without an account; all 10, every accent and no watermark for €9.99 once.",
+      "isPartOf": { "@id": "https://folio-cv-builder.netlify.app/#website" },
+      "about": { "@id": "https://folio-cv-builder.netlify.app/#software" },
+      "inLanguage": "en",
+      "primaryImageOfPage": "https://folio-cv-builder.netlify.app/assets/og-image.png"
+    },
+    {
       "@type": "SoftwareApplication",
+      "@id": "https://folio-cv-builder.netlify.app/#software",
       "name": "Folio CV Builder",
       "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "CV builder",
       "operatingSystem": "Any (web browser)",
       "url": "https://folio-cv-builder.netlify.app/app.html",
       "description": "Browser-based CV editor with 10 CV templates, live A4 preview and PDF export. Your CV stays in your browser.",
+      "inLanguage": "en",
+      "featureList": [
+        "10 ATS-friendly CV templates",
+        "Live A4 preview",
+        "Clean PDF export",
+        "Custom accent colours",
+        "JSON backup and restore"
+      ],
       "offers": [
-        { "@type": "Offer", "name": "Free — 3 templates", "price": "0", "priceCurrency": "EUR" },
-        { "@type": "Offer", "name": "Folio Pro — all 10 templates", "price": "9.99", "priceCurrency": "EUR" }
+        {
+          "@type": "Offer",
+          "name": "Free — 3 templates",
+          "price": "0",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/app.html"
+        },
+        {
+          "@type": "Offer",
+          "name": "Folio Pro — all 10 templates",
+          "description": "One-time unlock: all 10 templates, every accent colour, custom tint and watermark-free PDFs.",
+          "price": "9.99",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/pricing.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://folio-cv-builder.netlify.app/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What do I get without an account?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Three templates — Premium, Editorial and ATS — plus the full editor, live A4 preview, JSON backups and unlimited PDF downloads. Signed-out PDFs carry a small footer mark so the page stays honest about where it came from."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does Pro unlock?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "All ten templates, every accent colour, the custom tint and watermark-free PDFs. Pro is €9.99 once, tied to your free account, with no subscription and no renewals."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I pay for Pro?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Revolut or a normal bank transfer. Open the editor, pick a locked template, and the paywall shows the amount, the account details and a payment reference. Submit that reference and Pro is activated by hand, usually within one business day."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where are my CV and account stored?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Your CV and photo stay in this browser's local storage on your device — they are never uploaded. An account stores only your name, email and password hash. Clearing browser data removes the CV, so export a backup first."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I get a PDF?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Click Download PDF in the editor and confirm. Your browser's print window opens — choose Save as PDF, paper size A4, margins None and enable background graphics. The preview is already sized to A4, so what you see is what prints."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I make more than one CV?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes — unlimited. Duplicate your data by exporting a JSON backup, clear the editor and start the next version, or keep separate backups per application. The free templates have no cap and no export limit."
+          }
+        }
       ]
     }
   ]
@@ -120,7 +222,7 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <span class="eyebrow"><i></i>The CV builder that fights for you</span>
-        <h1>Your experience. Finally <em>worth reading.</em></h1>
+        <h1>Free CV builder. Your experience, finally <em>worth reading.</em></h1>
         <p class="lead">Recruiters give your CV seven seconds. Folio makes every one of them count — enter your story once, switch across ten sharp designs and export a clean A4 PDF before your coffee goes cold.</p>
         <div class="hero-cta">
           <a class="btn btn-gold btn-lg" href="app.html">Build my CV free

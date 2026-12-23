@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Folio — CV editor</title>
-<meta name="description" content="Build a CV that survives the 7-second scan. Live A4 preview, 10 templates, clean PDF export. Free to start — your CV stays in your browser.">
+<title>Free CV Editor — Build a CV Online & Download PDF | Folio</title>
+<meta name="description" content="Build a CV online in your browser: live A4 preview, 10 templates and clean PDF download. 3 templates free; all 10 with Pro — €9.99 once.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="theme-color" content="#f6f3ec">
 <script>
 /* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
@@ -24,14 +25,87 @@
 </script>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://folio-cv-builder.netlify.app/app.html">
-<meta property="og:title" content="Folio — CV editor">
-<meta property="og:description" content="Fill in your story once, switch templates, export a clean A4 PDF. 3 templates free, all 10 with Pro for €9.99 once.">
+<meta property="og:title" content="Free CV Editor — Build a CV Online & Download PDF | Folio">
+<meta property="og:description" content="Build a CV online in your browser: live A4 preview, 10 templates and clean PDF download. 3 templates free; all 10 with Pro — €9.99 once.">
 <meta property="og:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Folio CV editor — free online CV builder with live A4 preview and PDF export">
+<meta property="og:site_name" content="Folio">
+<meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free CV Editor — Build a CV Online & Download PDF | Folio">
+<meta name="twitter:description" content="Build a CV online in your browser: live A4 preview, 10 templates and clean PDF download. 3 templates free; all 10 with Pro — €9.99 once.">
+<meta name="twitter:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
+<meta name="twitter:image:alt" content="Folio CV editor — free online CV builder with live A4 preview and PDF export">
 <link rel="canonical" href="https://folio-cv-builder.netlify.app/app.html">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="stylesheet" href="assets/css/app.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://folio-cv-builder.netlify.app/app.html#webpage",
+      "url": "https://folio-cv-builder.netlify.app/app.html",
+      "name": "Free CV Editor — Build a CV Online & Download PDF | Folio",
+      "description": "Build a CV online in your browser: live A4 preview, 10 templates and clean PDF download. 3 templates free; all 10 with Pro — €9.99 once.",
+      "isPartOf": { "@id": "https://folio-cv-builder.netlify.app/#website" },
+      "inLanguage": "en",
+      "breadcrumb": { "@id": "https://folio-cv-builder.netlify.app/app.html#breadcrumb" },
+      "mainEntity": { "@id": "https://folio-cv-builder.netlify.app/app.html#webapp" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://folio-cv-builder.netlify.app/app.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://folio-cv-builder.netlify.app/" },
+        { "@type": "ListItem", "position": 2, "name": "CV Editor", "item": "https://folio-cv-builder.netlify.app/app.html" }
+      ]
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://folio-cv-builder.netlify.app/app.html#webapp",
+      "name": "Folio CV Editor",
+      "url": "https://folio-cv-builder.netlify.app/app.html",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any (web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "description": "Free online CV editor with live A4 preview, 10 templates, accent colours and clean PDF export. CV data stays in your browser.",
+      "inLanguage": "en",
+      "featureList": [
+        "Live A4 preview",
+        "10 CV templates",
+        "Clean PDF export",
+        "Custom accent colours",
+        "JSON backup and restore",
+        "Local browser storage"
+      ],
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Free — 3 templates",
+          "price": "0",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/app.html"
+        },
+        {
+          "@type": "Offer",
+          "name": "Folio Pro — all 10 templates",
+          "description": "One-time unlock: all 10 templates, every accent colour, custom tint and watermark-free PDFs.",
+          "price": "9.99",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/pricing.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body class="app-shell">
 
@@ -76,7 +150,8 @@
 </div>
 
 <!-- ===================== APP ===================== -->
-<div class="app" id="app" data-view="edit">
+<main class="app" id="app" data-view="edit" aria-label="CV editor">
+  <h1 class="sr-only">Free online CV builder editor — edit your CV and download a clean A4 PDF</h1>
 
   <!-- ---------- Editor ---------- -->
   <aside class="editor" id="editor" aria-label="CV details" tabindex="-1"></aside>
@@ -94,7 +169,7 @@
     </div>
   </section>
 
-</div>
+</main>
 
 <div class="print-watermark" aria-hidden="true">Made with Folio · free version</div>
 

@@ -21,8 +21,8 @@ python server.py
 
 Open <http://127.0.0.1:8781/>. The server serves the site, the JSON API and the gated Pro bundle from one process, storing accounts, payments and check orders in SQLite at `data/folio.db`.
 
-- **Admin account:** register in the normal auth modal with an email listed in `FOLIO_ADMIN_EMAILS` (default `b727vince@gmail.com`). The account becomes admin automatically on registration/login and can open `/admin` (also linked from the account menu).
-- **Owner account:** emails in `FOLIO_OWNER_EMAILS` (default `b727vince@gmail.com`) are automatically set to `plan = 'pro'` on registration/login/refresh — free Pro for the owner without touching payments.
+- **Admin account:** register in the normal auth modal with an email listed in `FOLIO_ADMIN_EMAILS` (set this to your own admin email). The account becomes admin automatically on registration/login and can open `/admin` (also linked from the account menu).
+- **Owner account:** emails in `FOLIO_OWNER_EMAILS` (set this to your own email) are automatically set to `plan = 'pro'` on registration/login/refresh — free Pro for the owner without touching payments.
 - **Windows launcher:** `Start Folio.bat` starts `server.py` and opens the local URL.
 - **Dev tip — auto-approve:** set `FOLIO_REVOLUT_AUTO_CONFIRM=1` before starting to let "I have paid — submit for approval" mark a Pro payment paid and the user Pro immediately. Leave it off in production; a real admin approves each transfer in `/admin`. This flag does not skip the CV-check admin approval step.
 - **Reset data:** stop the server and delete `data/folio.db*` (and `data/`). Do not commit `data/`.
@@ -34,8 +34,8 @@ Environment variables:
 | `FOLIO_HOST` | `127.0.0.1` | Bind address. Keep loopback when running behind a tunnel/reverse proxy. |
 | `FOLIO_PORT` / `PORT` | `8781` | HTTP port. |
 | `FOLIO_DATA_DIR` | `./data` | SQLite database directory. |
-| `FOLIO_ADMIN_EMAILS` / `ADMIN_EMAILS` | `b727vince@gmail.com` | Comma-separated admin emails. Accounts with these emails get `role = 'admin'` on registration/login. |
-| `FOLIO_OWNER_EMAILS` | `b727vince@gmail.com` | Comma-separated owner emails that automatically get `plan = 'pro'` for free on registration/login/refresh. |
+| `FOLIO_ADMIN_EMAILS` / `ADMIN_EMAILS` | `your-admin@example.com` | Comma-separated admin emails. Accounts with these emails get `role = 'admin'` on registration/login. |
+| `FOLIO_OWNER_EMAILS` | `your-owner@example.com` | Comma-separated owner emails that automatically get `plan = 'pro'` for free on registration/login/refresh. |
 | `FOLIO_COOKIE_SECURE` | off | Set `1` when served over HTTPS so the session cookie carries `Secure`. |
 | `FOLIO_TRUST_PROXY` | off | Set `1` behind cloudflared/nginx so client IPs come from `X-Forwarded-For` for rate limits. |
 | `FOLIO_REVOLUT_LINK` | `https://revolut.me/vinced08` | Revolut payment-page link for Pro and CV-check. |

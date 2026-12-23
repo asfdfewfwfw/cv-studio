@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CV-check door een mens — €15, €29 of €39 | Folio</title>
-<meta name="description" content="Je CV bouwen met Folio en laten nakijken door een mens. Commentaar regel voor regel en een herschreven versie, binnen 24 uur in je account. Eenmalig €15, €29 of €39.">
+<title>CV laten checken of herschrijven — €15, €29, €39 | Folio</title>
+<meta name="description" content="CV laten checken of herschrijven door een mens. Commentaar regel voor regel en een ATS-proof CV binnen 24 uur. Check €15, Herschrijven €29, Spoed €39.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="theme-color" content="#f6f3ec">
 <script>
 /* Paint the right theme before the stylesheet lands so dark mode never flashes light. */
@@ -24,10 +25,19 @@
 </script>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://folio-cv-builder.netlify.app/check.html">
-<meta property="og:title" content="CV-check door een mens — €15, binnen 24 uur | Folio">
-<meta property="og:description" content="Bouw je CV met Folio, laat het nakijken door een mens. Commentaar regel voor regel en een herschreven CV binnen 24 uur, in je account. €15, €29 of €39 — eenmalig.">
+<meta property="og:title" content="CV laten checken of herschrijven — €15, €29, €39 | Folio">
+<meta property="og:description" content="CV laten checken of herschrijven door een mens. Commentaar regel voor regel en een ATS-proof CV binnen 24 uur. Check €15, Herschrijven €29, Spoed €39.">
 <meta property="og:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Folio CV-check — laat je CV nakijken of herschrijven door een mens">
+<meta property="og:site_name" content="Folio">
+<meta property="og:locale" content="nl_NL">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CV laten checken of herschrijven — €15, €29, €39 | Folio">
+<meta name="twitter:description" content="CV-check door een mens: commentaar regel voor regel en een ATS-proof herschreven CV binnen 24 uur. Check €15, Herschrijven €29, Spoed €39.">
+<meta name="twitter:image" content="https://folio-cv-builder.netlify.app/assets/og-image.png">
+<meta name="twitter:image:alt" content="Folio CV-check — laat je CV nakijken of herschrijven door een mens">
 <link rel="canonical" href="https://folio-cv-builder.netlify.app/check.html">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/css/app.css">
@@ -35,15 +45,149 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "Service",
-  "name": "Folio CV-check",
-  "serviceType": "CV review en herschrijven",
-  "areaServed": "NL",
-  "provider": { "@type": "Organization", "name": "Folio", "url": "https://folio-cv-builder.netlify.app/" },
-  "offers": [
-    { "@type": "Offer", "name": "CV-check", "price": "15", "priceCurrency": "EUR" },
-    { "@type": "Offer", "name": "CV herschrijven", "price": "29", "priceCurrency": "EUR" },
-    { "@type": "Offer", "name": "Spoed, dezelfde dag", "price": "39", "priceCurrency": "EUR" }
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://folio-cv-builder.netlify.app/check.html#webpage",
+      "url": "https://folio-cv-builder.netlify.app/check.html",
+      "name": "CV laten checken of herschrijven — €15, €29, €39 | Folio",
+      "description": "CV laten checken of herschrijven door een mens. Commentaar regel voor regel en een ATS-proof CV binnen 24 uur. Check €15, Herschrijven €29, Spoed €39.",
+      "inLanguage": "nl-NL",
+      "isPartOf": { "@id": "https://folio-cv-builder.netlify.app/#website" },
+      "breadcrumb": { "@id": "https://folio-cv-builder.netlify.app/check.html#breadcrumb" },
+      "mainEntity": { "@id": "https://folio-cv-builder.netlify.app/check.html#service" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://folio-cv-builder.netlify.app/check.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://folio-cv-builder.netlify.app/" },
+        { "@type": "ListItem", "position": 2, "name": "CV-check", "item": "https://folio-cv-builder.netlify.app/check.html" }
+      ]
+    },
+    {
+      "@type": "Service",
+      "@id": "https://folio-cv-builder.netlify.app/check.html#service",
+      "name": "Folio CV-check",
+      "serviceType": "CV laten checken of herschrijven door een mens",
+      "description": "CV-check door een mens: commentaar regel voor regel, een ATS-proof herschreven CV en levering binnen 24 uur in je account.",
+      "areaServed": { "@type": "Country", "name": "Nederland" },
+      "availableLanguage": ["nl", "en"],
+      "inLanguage": "nl-NL",
+      "provider": {
+        "@type": "Organization",
+        "@id": "https://folio-cv-builder.netlify.app/#organization",
+        "name": "Folio",
+        "url": "https://folio-cv-builder.netlify.app/"
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "CV-check",
+          "description": "Commentaar regel voor regel en de vijf belangrijkste fixes, binnen 24 uur in je account.",
+          "price": "15",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/check.html#pakketten"
+        },
+        {
+          "@type": "Offer",
+          "name": "CV herschrijven",
+          "description": "Volledig herschreven CV, ATS-proof opgemaakt, met korte toelichting en één gratis herkansing.",
+          "price": "29",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/check.html#pakketten"
+        },
+        {
+          "@type": "Offer",
+          "name": "Spoed, dezelfde dag",
+          "description": "Herschreven CV plus motivatiebrief afgestemd op de vacature, dezelfde dag terug vóór 22:00.",
+          "price": "39",
+          "priceCurrency": "EUR",
+          "availability": "https://schema.org/InStock",
+          "url": "https://folio-cv-builder.netlify.app/check.html#pakketten"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://folio-cv-builder.netlify.app/check.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is de builder dan niet meer gratis?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "De editor is gratis te gebruiken met drie templates — Premium, Editorial en ATS — zonder account. Voor alle tien templates, elke kleur en PDF's zonder watermerk is er Folio Pro: €9.99 eenmalig. De €15 hierboven is alleen als je wil dat ik persoonlijk naar je CV kijk."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Hoe bestel en betaal ik?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Kies een pakket en log in met een gratis account. Je krijgt een referentiecode (REV-XXXXXXXX), betaalt via revolut.me/vinced08 of een gewone bankoverschrijving en bevestigt daarna dat je hebt betaald. Zodra ik de betaling zie, start ik je check. Folio ziet nooit je kaartgegevens."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Waar staat mijn resultaat?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In je account op deze pagina. Je ziet er je referentiecode, je ingestuurde CV en zodra de check klaar is het commentaar en de herschreven versie. Geen mailwisseling nodig."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wat als ik niet tevreden ben?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Eén ronde herkansen kost niets. Ben je daarna nog niet blij, dan krijg je je geld terug. Geen discussie, geen formulier."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Moet ik een account maken?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Voor de builder niet: die werkt zonder account, met drie gratis templates. Voor de betaalde check en Pro wel: alleen dan kan ik je bestelling, referentiecode en resultaat aan jou koppelen. Een account is gratis en vraagt alleen naam, e-mail en wachtwoord."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Moet ik Folio gebruiken om mijn CV te maken?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nee. Je kan je CV in Word, Canva of waar dan ook maken en de tekst hier plakken. Folio maakt het alleen makkelijker en sneller."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "In welke taal?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nederlands en Engels. Tweetalig mag ook — dan lever ik twee versies."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Hoe snel is het echt?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Binnen 24 uur nadat je betaling is gecontroleerd en je CV binnen is. Spoed is dezelfde dag terug (vóór 22:00), mits besteld op een werkdag vóór 18:00."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wat doe je met mijn gegevens?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Je CV-tekst staat in je account zodat ik hem kan nakijken en het resultaat kan terugzetten. Niets wordt gepubliceerd, niets gaat naar derden, niets gaat een AI-model in. Na 30 dagen verwijder ik je bestanden — eerder als je het vraagt."
+          }
+        }
+      ]
+    }
   ]
 }
 </script>
@@ -93,9 +237,9 @@
   <!-- ===================== HERO ===================== -->
   <section class="page-hero">
     <div class="wrap">
-      <span class="eyebrow"><i></i>Een mens, geen algoritme</span>
+      <span class="eyebrow"><i></i>CV laten checken of herschrijven door een mens</span>
       <h1>Je CV bouwen. De laatste klik is €15.</h1>
-      <p>Een recruiter kijkt zeven seconden naar je CV. Ik lees het zoals hij dat doet, en dan nog een keer goed. Je krijgt commentaar regel voor regel en een herschreven versie terug — binnen 24 uur, in je account op deze pagina.</p>
+      <p>Je CV laten checken of herschrijven door een mens. Een recruiter kijkt zeven seconden naar je CV; ik lees het zoals hij dat doet, en dan nog een keer goed. Je krijgt commentaar regel voor regel en een herschreven versie terug — binnen 24 uur, in je account op deze pagina.</p>
       <ul class="page-meta">
         <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Binnen 24 uur terug</li>
         <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Eenmalig bedrag, geen abonnement</li>
