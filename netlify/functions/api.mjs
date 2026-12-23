@@ -6,11 +6,29 @@ export const config = { path: '/api/*' };
 const USERS = 'folio-users';
 const SESSIONS = 'folio-sessions';
 const PAYMENTS = 'folio-payments';
+const CHECK_ORDERS = 'folio-check-orders';
 const COOKIE = 'folio_session';
 const SESSION_TTL = 60 * 60 * 24 * 30;
-const MAX_BODY = 8 * 1024;
+const MAX_BODY = 64 * 1024;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const REF_RE = /^REV-[A-F0-9]{8}$/;
+
+/* Human CV-check packages sold on check.html. Paid by hand through the
+   Revolut reference flow below; the builder itself stays free. */
+const CHECK_PACKAGES = {
+  check:   { id: 'check',   label: 'Check',        amountCents: 1500, amountLabel: '\u20ac15', turnaround: 'Binnen 24 uur' },
+  rewrite: { id: 'rewrite', label: 'Herschrijven', amountCents: 2900, amountLabel: '\u20ac29', turnaround: 'Binnen 24 uur' },
+  rush:    { id: 'rush',    label: 'Spoed',        amountCents: 3900, amountLabel: '\u20ac39', turnaround: 'Zelfde dag v\u00f3\u00f3r 22:00' }
+};
+const CHECK_LIMITS = {
+  payerName: 80,
+  payNote: 300,
+  cvText: 12000,
+  vacancyText: 4000,
+  intakeNote: 1500,
+  feedback: 12000,
+  rewritten: 20000
+};
 
 /* One price, one payment, no subscription. Change the cents and every surface
    (paywall, /api/billing, health) follows. */
@@ -51,6 +69,7 @@ const json = (body, status = 200, extra = {}) =>
 const users = () => getStore({ name: USERS, consistency: 'strong' });
 const sessions = () => getStore({ name: SESSIONS, consistency: 'strong' });
 const payments = () => getStore({ name: PAYMENTS, consistency: 'strong' });
+const checkOrders = () => getStore({ name: CHECK_ORDERS, consistency: 'strong' });
 
 const planOf = user => (user && user.plan === 'pro' ? 'pro' : 'free');
 
@@ -78,6 +97,57 @@ const publicPayment = payment => ({
   updatedAt: payment.updatedAt,
   paidAt: payment.paidAt || null
 });
+
+const checkPackage = value => CHECK_PACKAGES[String(value || '').trim().toLowerCase()] || null;
+
+const packagesPayload = () => Object.values(CHECK_PACKAGES).map(pkg => ({
+  id: pkg.id,
+  label: pkg.label,
+  amountCents: pkg.amountCents,
+  amountLabel: pkg.amountLabel,
+  currency: 'EUR',
+  turnaround: pkg.turnaround
+}));
+
+const revolutPayload = () => ({
+  link: REVOLUT.link,
+  bank: REVOLUT.bank,
+  holder: REVOLUT.holder,
+  iban: REVOLUT.iban
+});
+
+const publicCheckOrder = (order, admin = false) => {
+  const out = {
+    reference: order.reference,
+    packageId: order.packageId,
+    packageLabel: order.packageLabel || (CHECK_PACKAGES[order.packageId] || {}).label || order.packageId,
+    amountCents: order.amountCents,
+    amountLabel: order.amountLabel || (CHECK_PACKAGES[order.packageId] || {}).amountLabel || '',
+    currency: order.currency || 'EUR',
+    status: order.status,
+    payerName: order.payerName || '',
+    payNote: order.payNote || '',
+    cvText: order.cvText || '',
+    vacancyText: order.vacancyText || '',
+    intakeNote: order.intakeNote || '',
+    feedback: order.feedback || '',
+    rewritten: order.rewritten || '',
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    confirmedAt: order.confirmedAt || null,
+    intakeAt: order.intakeAt || null,
+    approvedAt: order.approvedAt || null,
+    deliveredAt: order.deliveredAt || null
+  };
+  if (admin){
+    out.userId = order.userId || 0;
+    out.userEmail = order.email || '';
+    out.userName = order.userName || '';
+  }
+  return out;
+};
+
+const cleanText = (value, max) => String(value ?? '').trim().slice(0, max);
 
 const pricePayload = () => ({
   amountCents: PRICE_CENTS,
@@ -207,6 +277,30 @@ async function grantPro(user, payment) {
   return next;
 }
 
+async function userCheckOrders(user) {
+  const refs = Array.isArray(user.checkOrders) ? user.checkOrders.slice(-30).reverse() : [];
+  if (!refs.length) return [];
+  const rows = await Promise.all(refs.map(ref => checkOrders().get(ref, { type: 'json' }).catch(() => null)));
+  return rows.filter(Boolean);
+}
+
+async function recordCheckOrderRef(user, reference) {
+  const refs = Array.isArray(user.checkOrders) ? user.checkOrders.slice() : [];
+  if (!refs.includes(reference)) refs.push(reference);
+  const next = { ...user, checkOrders: refs.slice(-60) };
+  await users().setJSON(user.email, next);
+  return next;
+}
+
+async function uniqueCheckReference() {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const reference = 'REV-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    const existing = await checkOrders().get(reference, { type: 'json' }).catch(() => null);
+    if (!existing) return reference;
+  }
+  throw new Error('Could not allocate a check reference.');
+}
+
 const adminUser = user => ({
   ...publicUser(user),
   payments: Array.isArray(user.payments) ? user.payments.length : 0,
@@ -265,6 +359,7 @@ export default async (req) => {
       accounts: true,
       paid: false,
       proBundle: 'static',
+      runtime: 'netlify',
       mail: Boolean(RESEND_KEY)
     });
   }
@@ -460,6 +555,193 @@ export default async (req) => {
     return json({ ok: true, payment: publicPayment(updated) });
   }
 
+  /* ---- CV-check orders (manual Revolut flow, on-site intake and result) ---- */
+
+  if (path === '/api/check/packages' && req.method === 'GET') {
+    return json({
+      ok: true,
+      packages: packagesPayload(),
+      revolut: revolutPayload(),
+      limits: { ...CHECK_LIMITS }
+    });
+  }
+
+  if (path === '/api/check/orders' && req.method === 'GET') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Log in om je CV-check te bekijken.' }, 401);
+    const rows = await userCheckOrders(found.user);
+    return json({
+      ok: true,
+      packages: packagesPayload(),
+      revolut: revolutPayload(),
+      orders: rows.map(order => publicCheckOrder(order))
+    });
+  }
+
+  if (path === '/api/check/start' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Log in of maak een gratis account om een CV-check te bestellen.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const pkg = checkPackage(parsed.data.package || parsed.data.packageId);
+    if (!pkg) return json({ error: 'Kies een geldig pakket: check, rewrite of rush.' }, 400);
+
+    const existing = await userCheckOrders(found.user);
+    const active = existing.find(order => ['pending', 'submitted', 'approved'].includes(order.status));
+    if (active){
+      if (active.status === 'pending'){
+        const updated = {
+          ...active,
+          packageId: pkg.id,
+          packageLabel: pkg.label,
+          amountCents: pkg.amountCents,
+          amountLabel: pkg.amountLabel,
+          currency: 'EUR',
+          updatedAt: nowIso()
+        };
+        await checkOrders().setJSON(updated.reference, updated);
+        return json({ ok: true, reused: true, order: publicCheckOrder(updated), revolut: revolutPayload() });
+      }
+      return json({
+        error: 'Je hebt al een lopende CV-check. Bekijk de status hieronder of rond die eerst af.',
+        code: 'open_order',
+        reference: active.reference,
+        order: publicCheckOrder(active)
+      }, 409);
+    }
+
+    const reference = await uniqueCheckReference();
+    const now = nowIso();
+    const order = {
+      reference,
+      packageId: pkg.id,
+      packageLabel: pkg.label,
+      amountCents: pkg.amountCents,
+      amountLabel: pkg.amountLabel,
+      currency: 'EUR',
+      status: 'pending',
+      email: found.user.email,
+      userId: found.user.id,
+      userName: found.user.name || '',
+      payerName: '',
+      payNote: '',
+      cvText: '',
+      vacancyText: '',
+      intakeNote: '',
+      feedback: '',
+      rewritten: '',
+      createdAt: now,
+      updatedAt: now,
+      confirmedAt: null,
+      intakeAt: null,
+      approvedAt: null,
+      deliveredAt: null
+    };
+    await checkOrders().setJSON(reference, order);
+    await recordCheckOrderRef(found.user, reference);
+    return json({ ok: true, order: publicCheckOrder(order), revolut: revolutPayload() }, 201);
+  }
+
+  if (path === '/api/check/confirm' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Log in om je betaling te bevestigen.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) {
+      return json({ error: 'Dat lijkt geen geldige referentiecode (verwacht REV-XXXXXXXX).' }, 400);
+    }
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order || order.userId !== found.user.id) {
+      return json({ error: 'Bestelling niet gevonden voor dit account.' }, 404);
+    }
+    if (order.status === 'submitted'){
+      return json({ ok: true, already: true, order: publicCheckOrder(order), message: 'Je betaling is al gemeld en wacht op controle.' });
+    }
+    if (order.status !== 'pending'){
+      return json({ error: 'Deze bestelling is al afgerond of gesloten. Start een nieuwe bestelling.' }, 409);
+    }
+    const now = nowIso();
+    const updated = {
+      ...order,
+      status: 'submitted',
+      payerName: cleanText(parsed.data.payerName, CHECK_LIMITS.payerName),
+      payNote: cleanText(parsed.data.payNote ?? parsed.data.note, CHECK_LIMITS.payNote),
+      confirmedAt: now,
+      updatedAt: now
+    };
+    await checkOrders().setJSON(reference, updated);
+    return json({
+      ok: true,
+      order: publicCheckOrder(updated),
+      message: 'Betaling gemeld — ik controleer hem en start je CV-check.'
+    });
+  }
+
+  if (path === '/api/check/submit' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Log in om je CV-gegevens in te sturen.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Ongeldige referentiecode.' }, 400);
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order || order.userId !== found.user.id) return json({ error: 'Bestelling niet gevonden.' }, 404);
+    if (order.status !== 'approved'){
+      if (order.status === 'pending') return json({ error: 'Bevestig eerst je betaling voordat je je CV instuurt.' }, 409);
+      if (order.status === 'submitted') return json({ error: 'Je betaling wordt nog gecontroleerd. Zodra die is goedgekeurd, kun je je CV insturen en verschijnt het formulier hier.' }, 409);
+      if (order.status === 'delivered') return json({ error: 'Je resultaat is al geleverd. Start een nieuwe bestelling voor een volgende check.' }, 409);
+      return json({ error: 'Deze bestelling is gesloten. Start een nieuwe bestelling.' }, 409);
+    }
+    const cvText = String(parsed.data.cvText ?? '').trim();
+    const vacancyText = String(parsed.data.vacancyText ?? '').trim();
+    const intakeNote = String(parsed.data.intakeNote ?? '').trim();
+    if (cvText.length < 30) {
+      return json({ error: 'Plak je CV-tekst (minimaal 30 tekens), dan kan ik aan de slag.', field: 'cvText' }, 400);
+    }
+    if (cvText.length > CHECK_LIMITS.cvText) {
+      return json({ error: `Je CV-tekst is te lang (max ${CHECK_LIMITS.cvText} tekens).`, field: 'cvText' }, 400);
+    }
+    if (vacancyText.length > CHECK_LIMITS.vacancyText) {
+      return json({ error: `De vacaturetekst is te lang (max ${CHECK_LIMITS.vacancyText} tekens).`, field: 'vacancyText' }, 400);
+    }
+    if (intakeNote.length > CHECK_LIMITS.intakeNote) {
+      return json({ error: `Je notitie is te lang (max ${CHECK_LIMITS.intakeNote} tekens).`, field: 'intakeNote' }, 400);
+    }
+    const now = nowIso();
+    const updated = {
+      ...order,
+      cvText,
+      vacancyText,
+      intakeNote,
+      intakeAt: now,
+      updatedAt: now
+    };
+    await checkOrders().setJSON(reference, updated);
+    return json({
+      ok: true,
+      order: publicCheckOrder(updated),
+      message: 'CV-gegevens ontvangen. Je hoort het zodra de check klaar is.'
+    });
+  }
+
+  if (path === '/api/check/cancel' && req.method === 'POST') {
+    const found = await currentUser(req);
+    if (!found) return json({ error: 'Log in om je bestelling te annuleren.' }, 401);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Ongeldige referentiecode.' }, 400);
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order || order.userId !== found.user.id) return json({ error: 'Bestelling niet gevonden.' }, 404);
+    if (order.status !== 'pending') {
+      return json({ error: 'Alleen een bestelling waarvoor nog niet is betaald kan worden geannuleerd.' }, 409);
+    }
+    const updated = { ...order, status: 'canceled', updatedAt: nowIso() };
+    await checkOrders().setJSON(reference, updated);
+    return json({ ok: true, order: publicCheckOrder(updated), message: 'Bestelling geannuleerd.' });
+  }
+
   /* Admin: manual approval of Revolut transfers. Token goes in the header,
      never the query string, so it stays out of access logs. */
   const adminToken = req.headers.get('x-folio-admin') || '';
@@ -523,7 +805,11 @@ export default async (req) => {
 
     if (parsed.data.delete === true) {
       const refs = Array.isArray(user.payments) ? user.payments : [];
-      await Promise.all(refs.map(ref => payments().delete(ref).catch(() => null)));
+      const checkRefs = Array.isArray(user.checkOrders) ? user.checkOrders : [];
+      await Promise.all([
+        ...refs.map(ref => payments().delete(ref).catch(() => null)),
+        ...checkRefs.map(ref => checkOrders().delete(ref).catch(() => null))
+      ]);
       await users().delete(email);
       return json({ ok: true, deleted: email });
     }
@@ -575,6 +861,105 @@ export default async (req) => {
     const updated = { ...payment, status: 'canceled', updatedAt: nowIso() };
     await payments().setJSON(reference, updated);
     return json({ ok: true, payment: publicPayment(updated) });
+  }
+
+  /* Admin: manual CV-check orders — approve the Revolut payment, reject it,
+     or save the feedback/rewritten CV and deliver it to the customer's account. */
+  if (path === '/api/admin/check-orders' && req.method === 'GET') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const listed = await checkOrders().list({ prefix: 'REV-' });
+    const keys = (listed.blobs || []).map(entry => entry.key).slice(0, 500);
+    const rows = await Promise.all(keys.map(key => checkOrders().get(key, { type: 'json' }).catch(() => null)));
+    return json({
+      ok: true,
+      orders: rows
+        .filter(Boolean)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .slice(0, 200)
+        .map(order => publicCheckOrder(order, true))
+    });
+  }
+
+  if (path === '/api/admin/check-orders/approve' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Missing or invalid order reference.' }, 400);
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order) return json({ error: 'Unknown CV-check order.' }, 404);
+    if (order.status === 'approved') return json({ error: 'This order is already approved.' }, 409);
+    if (order.status !== 'submitted') {
+      return json({ error: `Only submitted orders can be approved (this one is ${order.status}).` }, 409);
+    }
+    const now = nowIso();
+    const updated = { ...order, status: 'approved', approvedAt: now, updatedAt: now };
+    await checkOrders().setJSON(reference, updated);
+    return json({
+      ok: true,
+      order: publicCheckOrder(updated, true),
+      message: `Order ${reference} approved — the CV-check is in progress.`
+    });
+  }
+
+  if (path === '/api/admin/check-orders/reject' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Missing or invalid order reference.' }, 400);
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order) return json({ error: 'Unknown CV-check order.' }, 404);
+    if (!['pending', 'submitted', 'approved'].includes(order.status)) {
+      return json({ error: `Only open orders can be rejected (this one is ${order.status}).` }, 409);
+    }
+    const updated = { ...order, status: 'rejected', updatedAt: nowIso() };
+    await checkOrders().setJSON(reference, updated);
+    return json({
+      ok: true,
+      order: publicCheckOrder(updated, true),
+      message: `Order ${reference} rejected.`
+    });
+  }
+
+  if (path === '/api/admin/check-orders/deliver' && req.method === 'POST') {
+    if (!adminOk) return json({ error: 'Not authorised.' }, 403);
+    const parsed = await readJson(req);
+    if (parsed.error) return json({ error: parsed.error }, parsed.status);
+    const reference = String(parsed.data.reference || '').trim().toUpperCase();
+    if (!REF_RE.test(reference)) return json({ error: 'Missing or invalid order reference.' }, 400);
+    const feedback = String(parsed.data.feedback ?? '').trim();
+    const rewritten = String(parsed.data.rewritten ?? '').trim();
+    if (!feedback && !rewritten) {
+      return json({ error: 'Add feedback or a rewritten CV before delivering.' }, 400);
+    }
+    if (feedback.length > CHECK_LIMITS.feedback) {
+      return json({ error: `Feedback is too long (max ${CHECK_LIMITS.feedback} characters).` }, 400);
+    }
+    if (rewritten.length > CHECK_LIMITS.rewritten) {
+      return json({ error: `Rewritten CV is too long (max ${CHECK_LIMITS.rewritten} characters).` }, 400);
+    }
+    const order = await checkOrders().get(reference, { type: 'json' });
+    if (!order) return json({ error: 'Unknown CV-check order.' }, 404);
+    if (!['approved', 'delivered'].includes(order.status)) {
+      return json({ error: `Only approved or delivered orders can take a result (this one is ${order.status}). Approve the payment first.` }, 409);
+    }
+    const now = nowIso();
+    const updated = {
+      ...order,
+      feedback,
+      rewritten,
+      status: 'delivered',
+      approvedAt: order.approvedAt || now,
+      deliveredAt: order.deliveredAt || now,
+      updatedAt: now
+    };
+    await checkOrders().setJSON(reference, updated);
+    return json({
+      ok: true,
+      order: publicCheckOrder(updated, true),
+      message: `Result saved for ${reference} — delivered to the customer.`
+    });
   }
 
   return json({ error: 'Not found.' }, 404);

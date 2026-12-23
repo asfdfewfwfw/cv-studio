@@ -83,27 +83,73 @@
 
   <!-- Admin panel -->
   <div id="admApp" hidden>
-    <section class="adm-stats" aria-label="Overview statistics">
+    <section class="adm-stats" id="admStats" aria-label="Overview statistics">
       <div class="adm-stat"><span>Users</span><b id="statUsers">—</b></div>
+      <div class="adm-stat" id="statCheckTile" hidden><span>CV-check orders</span><b id="statCheck">—</b></div>
       <div class="adm-stat"><span>Pro</span><b id="statPro">—</b></div>
       <div class="adm-stat"><span>Free</span><b id="statFree">—</b></div>
       <div class="adm-stat"><span>Revenue</span><b id="statRevenue">—</b></div>
       <div class="adm-stat adm-stat-warn"><span>Awaiting approval</span><b id="statAwaiting">—</b></div>
     </section>
 
-    <section class="adm-card" id="admPaymentsCard">
+    <section class="adm-card" id="admCheckCard">
       <div class="adm-head">
         <div>
-          <h2>Revolut payments</h2>
-          <p class="adm-sub">Approve a submitted payment to switch that account to Pro. Reject cancels the request.</p>
+          <h2>CV-check orders</h2>
+          <p class="adm-sub">Manual Revolut flow: approve a reported payment, reject a bad one, then paste the feedback and rewritten CV so the customer gets the result in their Folio account.</p>
         </div>
         <div class="adm-tools">
-          <input type="search" id="admFilter" class="adm-search" placeholder="Filter by name, email, reference…" aria-label="Filter payments and users" maxlength="120">
+          <input type="search" id="admFilter" class="adm-search" placeholder="Filter by name, email, reference…" aria-label="Filter orders and accounts" maxlength="120">
           <button type="button" class="btn btn-ghost" id="admRefresh">Refresh</button>
           <label class="adm-auto"><input type="checkbox" id="admAuto" checked> Auto-refresh</label>
         </div>
       </div>
       <p class="adm-updated" id="admUpdated"></p>
+      <div class="adm-table-wrap">
+        <table class="adm-table" id="admCheck">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Customer</th>
+              <th>Package</th>
+              <th>Status</th>
+              <th>Payment note</th>
+              <th>CV / vacancy</th>
+              <th>Dates</th>
+              <th class="adm-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admCheckBody"></tbody>
+        </table>
+        <p class="adm-empty" id="admCheckEmpty" hidden>No CV-check orders yet.</p>
+      </div>
+
+      <form class="adm-result" id="admCheckResult" hidden novalidate>
+        <div class="adm-head">
+          <div>
+            <h3>Deliver result for <span class="adm-mono" id="admCheckResultRef"></span></h3>
+            <p class="adm-sub">Paste at least one field. The order becomes “Delivered” and the customer sees it in the CV-check panel on their account.</p>
+          </div>
+        </div>
+        <label for="admCheckFeedback">Feedback (commentaar)</label>
+        <textarea id="admCheckFeedback" rows="6" maxlength="12000" placeholder="Punten over inhoud, opmaak, ATS en toon…"></textarea>
+        <label for="admCheckRewritten">Rewritten CV (herschreven CV, optioneel)</label>
+        <textarea id="admCheckRewritten" rows="8" maxlength="20000" placeholder="De volledige herschreven CV-tekst…"></textarea>
+        <p class="adm-error" id="admCheckResultError" role="alert" hidden></p>
+        <div class="adm-result-actions">
+          <button type="button" class="btn btn-gold" id="admCheckDeliverBtn">Save &amp; deliver to customer</button>
+          <button type="button" class="btn btn-ghost" id="admCheckCancelBtn">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="adm-card" id="admPaymentsCard">
+      <div class="adm-head">
+        <div>
+          <h2>Revolut payments</h2>
+          <p class="adm-sub">Dormant Pro tier — kept for old records only. Folio is free.</p>
+        </div>
+      </div>
       <div class="adm-table-wrap">
         <table class="adm-table" id="admPayments">
           <thead>

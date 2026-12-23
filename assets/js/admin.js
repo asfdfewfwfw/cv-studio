@@ -28,13 +28,25 @@
     who: $('#admWho'),
     logout: $('#admLogout'),
     theme: $('#admTheme'),
+    stats: $('#admStats'),
     statUsers: $('#statUsers'),
+    statCheckTile: $('#statCheckTile'),
+    statCheck: $('#statCheck'),
     statPro: $('#statPro'),
     statFree: $('#statFree'),
     statRevenue: $('#statRevenue'),
     statAwaiting: $('#statAwaiting'),
     paymentsBody: $('#admPaymentsBody'),
     paymentsEmpty: $('#admPaymentsEmpty'),
+    checkBody: $('#admCheckBody'),
+    checkEmpty: $('#admCheckEmpty'),
+    checkResult: $('#admCheckResult'),
+    checkResultRef: $('#admCheckResultRef'),
+    checkFeedback: $('#admCheckFeedback'),
+    checkRewritten: $('#admCheckRewritten'),
+    checkResultError: $('#admCheckResultError'),
+    checkDeliverBtn: $('#admCheckDeliverBtn'),
+    checkCancelBtn: $('#admCheckCancelBtn'),
     usersBody: $('#admUsersBody'),
     usersEmpty: $('#admUsersEmpty'),
     filter: $('#admFilter'),
@@ -62,6 +74,8 @@
   let adminToken = '';
   let me = null;
   let overview = null;
+  let checkOrders = [];
+  let checkResultRef = '';
   let query = '';
   let busy = false;
   let toastTimer = null;
@@ -121,6 +135,21 @@
     paid: 'Paid',
     canceled: 'Canceled'
   };
+
+  const CHECK_STATUS_LABEL = {
+    pending: 'Awaiting payment',
+    submitted: 'Payment reported',
+    approved: 'Approved — intake',
+    delivered: 'Delivered',
+    rejected: 'Rejected',
+    canceled: 'Canceled'
+  };
+
+  function checkBadge(status){
+    const key = String(status || 'pending').toLowerCase();
+    const cls = ['pending', 'submitted', 'approved', 'delivered', 'rejected', 'canceled'].includes(key) ? key : 'pending';
+    return `<span class="adm-badge adm-badge-${cls}">${esc(CHECK_STATUS_LABEL[key] || status || 'Unknown')}</span>`;
+  }
 
   function statusBadge(status){
     const key = String(status || 'pending').toLowerCase();
@@ -226,7 +255,21 @@
   async function boot(){
     showOnly('loading');
     const health = await api('/api/health');
-    const functions = health.ok && health.data && health.data.accounts === true;
+    const functions = health.ok && health.data && health.data.runtime === 'netlify'
+      || (health.ok && health.data && health.data.accounts === true && health.data.runtime === undefined && health.data.revolutAutoConfirm === undefined);
+    /* Folio is free, so there is no checkout to review and no approval mail
+       to send. Hide the dormant paid panel in both runtimes. */
+    const freeProduct = health.ok && health.data && health.data.free === true;
+    if (freeProduct){
+      els.paymentsCard.hidden = true;
+      els.mailCard.hidden = true;
+      if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
+      if (els.statFree) els.statFree.closest('.adm-stat').hidden = true;
+      if (els.statRevenue) els.statRevenue.closest('.adm-stat').hidden = true;
+      if (els.statAwaiting) els.statAwaiting.closest('.adm-stat').hidden = true;
+      if (els.stats) els.stats.classList.add('adm-stats-free');
+      if (els.statCheckTile) els.statCheckTile.hidden = false;
+    }
     if (!functions){
       mode = 'server';
       els.tokenForm.hidden = true;
@@ -235,17 +278,6 @@
     }
     mode = 'token';
     els.loginForm.hidden = true;
-    /* Folio is free, so there is no checkout to review and no approval mail
-       to send. The panel is account management only until a paid tier returns. */
-    const freeProduct = health.data.free === true;
-    els.paymentsCard.hidden = freeProduct;
-    els.mailCard.hidden = freeProduct;
-    if (freeProduct){
-      if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
-      if (els.statFree) els.statFree.closest('.adm-stat').hidden = true;
-      if (els.statRevenue) els.statRevenue.closest('.adm-stat').hidden = true;
-      if (els.statAwaiting) els.statAwaiting.closest('.adm-stat').hidden = true;
-    }
     els.mailState.textContent = (health.data && health.data.mail === true)
       ? 'Provider: configured. Send a test to confirm delivery.'
       : 'Provider: no RESEND_API_KEY set — approvals still work, the buyer just is not mailed.';
@@ -293,16 +325,23 @@
     if (!silent && els.refresh) els.refresh.disabled = true;
     let res;
     if (mode === 'token'){
-      const [payRes, userRes] = await Promise.all([
+      const [payRes, userRes, checkRes] = await Promise.all([
         api('/api/admin/payments'),
-        api('/api/admin/users')
+        api('/api/admin/users'),
+        api('/api/admin/check-orders')
       ]);
       res = payRes.ok
         ? { ok: true, status: 200, data: { payments: payRes.data.payments || [], users: userRes.ok ? (userRes.data.users || []) : [] } }
         : payRes;
+      checkOrders = checkRes.ok && Array.isArray(checkRes.data.orders) ? checkRes.data.orders : [];
       if (payRes.ok && !userRes.ok) toast('Accounts could not be loaded — payments are current.', true);
     } else {
-      res = await api('/api/admin/overview');
+      const [ovRes, checkRes] = await Promise.all([
+        api('/api/admin/overview'),
+        api('/api/admin/check-orders')
+      ]);
+      res = ovRes;
+      checkOrders = checkRes.ok && Array.isArray(checkRes.data.orders) ? checkRes.data.orders : [];
     }
     busy = false;
     if (els.refresh) els.refresh.disabled = false;
@@ -399,6 +438,69 @@
     </tr>`;
   }
 
+  function checkOrderAmount(o){
+    if (o.amountLabel) return o.amountLabel;
+    return money(o.amountCents, o.currency || 'EUR');
+  }
+
+  function checkRow(o){
+    const ref = esc(o.reference || '');
+    const email = o.userEmail || '';
+    const status = o.status || 'pending';
+    let actions = '';
+    if (status === 'submitted'){
+      actions = `<button type="button" class="btn btn-gold" data-cact="approve" data-ref="${ref}">Approve payment</button>
+        <button type="button" class="btn btn-danger adm-reject" data-cact="reject" data-ref="${ref}">Reject</button>`;
+    } else if (status === 'approved'){
+      actions = `<button type="button" class="btn btn-gold" data-cact="result" data-ref="${ref}">${o.intakeAt ? 'Deliver result' : 'Write result'}</button>
+        <button type="button" class="btn btn-danger adm-reject" data-cact="reject" data-ref="${ref}">Reject</button>`;
+    } else if (status === 'delivered'){
+      actions = `<button type="button" class="btn btn-ghost" data-cact="result" data-ref="${ref}">Edit result</button>`;
+    } else if (status === 'pending'){
+      actions = `<button type="button" class="btn btn-danger adm-reject" data-cact="reject" data-ref="${ref}">Reject</button>`;
+    } else {
+      actions = `<span class="adm-muted">No action needed</span>`;
+    }
+
+    const cvLen = (o.cvText || '').length;
+    const cvBlock = cvLen
+      ? `<details class="adm-details"><summary>CV (${cvLen} chars)</summary><pre>${esc(o.cvText)}</pre></details>`
+      : '<span class="adm-muted">Not submitted yet</span>';
+    const vacLen = (o.vacancyText || '').length;
+    const noteLen = (o.intakeNote || '').length;
+    const extra = [
+      vacLen ? `<details class="adm-details"><summary>Vacancy (${vacLen} chars)</summary><pre>${esc(o.vacancyText)}</pre></details>` : '',
+      noteLen ? `<span class="adm-subline"><b>Note:</b> ${esc(o.intakeNote)}</span>` : ''
+    ].filter(Boolean).join('');
+
+    const payBits = [
+      o.payerName ? `Payer: ${o.payerName}` : '',
+      o.payNote ? `Note: ${o.payNote}` : ''
+    ].filter(Boolean).join(' · ');
+
+    const resultBits = [];
+    if ((o.feedback || '').length) resultBits.push(`feedback ${o.feedback.length} chars`);
+    if ((o.rewritten || '').length) resultBits.push(`rewritten CV ${o.rewritten.length} chars`);
+    const resultLine = status === 'delivered' && resultBits.length ? `<span class="adm-note">Result: ${esc(resultBits.join(' · '))}</span>` : '';
+
+    return `<tr>
+      <td><span class="adm-mono adm-strong">${ref}</span><span class="adm-note">${esc(o.packageId || '')}</span></td>
+      <td><span class="adm-strong">${esc(o.userName || '—')}</span><span class="adm-note">${esc(email || '')}${Number.isInteger(o.userId) && o.userId > 0 ? ' · user #' + o.userId : ''}</span></td>
+      <td><span class="adm-strong">${esc(o.packageLabel || o.packageId || '')}</span><span class="adm-note">${esc(checkOrderAmount(o))}</span></td>
+      <td>${checkBadge(status)}</td>
+      <td>${payBits ? `<span class="adm-subline">${esc(payBits)}</span>` : '<span class="adm-muted">—</span>'}</td>
+      <td>${cvBlock}${extra}</td>
+      <td><span class="adm-dates">Started ${esc(fmtDate(o.createdAt) || '—')}${o.confirmedAt ? `<br>Reported ${esc(fmtDate(o.confirmedAt))}` : ''}${o.approvedAt ? `<br>Approved ${esc(fmtDate(o.approvedAt))}` : ''}${o.intakeAt ? `<br>CV in ${esc(fmtDate(o.intakeAt))}` : ''}${o.deliveredAt ? `<br>Delivered ${esc(fmtDate(o.deliveredAt))}` : ''}</span></td>
+      <td class="adm-right"><div class="adm-actions">${actions}</div>${resultLine}</td>
+    </tr>`;
+  }
+
+  function matchesCheck(o){
+    if (!query) return true;
+    const hay = [o.reference, o.userName, o.userEmail, o.packageId, o.packageLabel, o.status, o.payerName, o.payNote, o.cvText, o.vacancyText, o.intakeNote].join(' ').toLowerCase();
+    return hay.includes(query);
+  }
+
   function userRow(u){
     const isSelf = me && u.id === me.id;
     const isPro = u.plan === 'pro';
@@ -439,6 +541,8 @@
     if (!overview) return;
     renderStats();
 
+    renderCheckOrders();
+
     const payments = Array.isArray(overview.payments) ? overview.payments : [];
     const users = Array.isArray(overview.users) ? overview.users : [];
     const shownPayments = payments.filter(matchesPayment);
@@ -453,7 +557,46 @@
     els.usersEmpty.textContent = users.length ? 'No accounts match this filter.' : 'No accounts yet.';
 
     const now = new Date();
-    els.updated.textContent = `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${query ? ` · filter: “${query}”` : ''} · ${payments.length} payment${payments.length === 1 ? '' : 's'}${mode === 'token' ? '' : `, ${users.length} account${users.length === 1 ? '' : 's'}`}`;
+    els.updated.textContent = `Updated ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${query ? ` · filter: “${query}”` : ''} · ${payments.length} payment${payments.length === 1 ? '' : 's'}, ${checkOrders.length} CV-check order${checkOrders.length === 1 ? '' : 's'}${mode === 'token' ? '' : `, ${users.length} account${users.length === 1 ? '' : 's'}`}`;
+  }
+
+  function renderCheckOrders(){
+    if (!els.checkBody) return;
+    const shown = checkOrders.filter(matchesCheck);
+    if (els.statCheck) els.statCheck.textContent = String(checkOrders.length);
+    els.checkBody.innerHTML = shown.map(checkRow).join('');
+    els.checkEmpty.hidden = shown.length > 0;
+    els.checkEmpty.textContent = checkOrders.length ? 'No CV-check orders match this filter.' : 'No CV-check orders yet.';
+    if (checkResultRef && !checkOrders.some(o => o.reference === checkResultRef && (o.status === 'approved' || o.status === 'delivered'))){
+      closeCheckResult();
+    }
+  }
+
+  function openCheckResult(reference){
+    const order = checkOrders.find(o => o.reference === reference);
+    if (!order) return;
+    if (order.status !== 'approved' && order.status !== 'delivered'){
+      toast('Approve the payment before writing a result.', true);
+      return;
+    }
+    checkResultRef = reference;
+    els.checkResultRef.textContent = reference;
+    els.checkFeedback.value = order.feedback || '';
+    els.checkRewritten.value = order.rewritten || '';
+    els.checkResultError.hidden = true;
+    els.checkResultError.textContent = '';
+    els.checkResult.hidden = false;
+    els.checkResult.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.checkFeedback.focus();
+  }
+
+  function closeCheckResult(){
+    checkResultRef = '';
+    if (!els.checkResult) return;
+    els.checkResult.hidden = true;
+    els.checkFeedback.value = '';
+    els.checkRewritten.value = '';
+    els.checkResultError.hidden = true;
   }
 
   /* ---------- Actions ---------- */
@@ -570,6 +713,59 @@
     }
   });
 
+  /* CV-check orders: approve the reported Revolut payment or reject the order. */
+  els.app.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-cact]');
+    if (!btn || btn.disabled || busy) return;
+    const act = btn.dataset.cact;
+    const ref = btn.dataset.ref || '';
+    if (!ref) return;
+    const order = checkOrders.find(o => o.reference === ref);
+    const who = order ? (order.userEmail || order.userName || 'customer') : 'customer';
+    const pkg = order ? `${order.packageLabel || order.packageId || ''} ${checkOrderAmount(order)}` : '';
+
+    if (act === 'result'){
+      openCheckResult(ref);
+      return;
+    }
+    if (act === 'approve'){
+      if (!confirm(`Approve CV-check ${ref} (${pkg}) for ${who}?\n\nThe customer can then submit their CV and you can deliver the result.`)) return;
+      await runAction(btn, () => api('/api/admin/check-orders/approve', { method: 'POST', body: { reference: ref } }), 'Payment approved — intake unlocked.');
+      return;
+    }
+    if (act === 'reject'){
+      if (!confirm(`Reject CV-check ${ref} (${pkg}) for ${who}?\n\nThe order closes and the customer can start a new one.`)) return;
+      if (checkResultRef === ref) closeCheckResult();
+      await runAction(btn, () => api('/api/admin/check-orders/reject', { method: 'POST', body: { reference: ref } }), 'CV-check order rejected.');
+    }
+  });
+
+  if (els.checkDeliverBtn){
+    els.checkDeliverBtn.addEventListener('click', async () => {
+      if (busy || !checkResultRef) return;
+      const reference = checkResultRef;
+      const feedback = els.checkFeedback.value.trim();
+      const rewritten = els.checkRewritten.value.trim();
+      if (!feedback && !rewritten){
+        els.checkResultError.textContent = 'Add feedback or a rewritten CV before delivering.';
+        els.checkResultError.hidden = false;
+        els.checkFeedback.focus();
+        return;
+      }
+      els.checkResultError.hidden = true;
+      els.checkResultError.textContent = '';
+      const ok = await runAction(
+        els.checkDeliverBtn,
+        () => api('/api/admin/check-orders/deliver', { method: 'POST', body: { reference, feedback, rewritten } }),
+        'Result delivered to the customer.'
+      );
+      if (ok) closeCheckResult();
+    });
+  }
+  if (els.checkCancelBtn){
+    els.checkCancelBtn.addEventListener('click', () => closeCheckResult());
+  }
+
   /* ---------- Login / logout ---------- */
 
   function setLoginError(message){
@@ -635,14 +831,18 @@
     if (mode === 'token'){
       adminToken = '';
       writeToken('');
+      checkOrders = [];
+      closeCheckResult();
       overview = null;
       syncHeader();
-      showGate('Admin token required', 'The token was cleared from this browser. Paste it again to review payments.', { login: false });
+      showGate('Admin token required', 'The token was cleared from this browser. Paste it again to review accounts.', { login: false });
       return;
     }
     els.logout.disabled = true;
     await api('/api/auth/logout', { method: 'POST', body: {} });
     els.logout.disabled = false;
+    checkOrders = [];
+    closeCheckResult();
     me = null;
     overview = null;
     query = '';
