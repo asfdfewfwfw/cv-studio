@@ -730,9 +730,7 @@ html[data-theme="dark"] .tier.free{ color:#7fd3a4; background:rgba(98,192,141,.1
 
 /* ---------- Pricing page ---------- */
 .price-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:24px; max-width:920px; margin:0 auto; align-items:stretch; }
-/* Folio is free, so the pricing page shows one plan instead of two. */
-.price-grid.single{ grid-template-columns:minmax(0, 1fr); max-width:640px; }
-/* The CV-check page sells three human packages next to the free builder. */
+/* CV-check packages sit three across on check.html. */
 .price-grid.three{ grid-template-columns:repeat(3, minmax(0, 1fr)); max-width:1080px; }
 @media (max-width:960px){ .price-grid.three{ grid-template-columns:minmax(0, 1fr); max-width:640px; } }
 .plan{

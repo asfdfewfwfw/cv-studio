@@ -257,10 +257,9 @@
     const health = await api('/api/health');
     const functions = health.ok && health.data && health.data.runtime === 'netlify'
       || (health.ok && health.data && health.data.accounts === true && health.data.runtime === undefined && health.data.revolutAutoConfirm === undefined);
-    /* Folio is free, so there is no checkout to review and no approval mail
-       to send. Hide the dormant paid panel in both runtimes. */
     const freeProduct = health.ok && health.data && health.data.free === true;
     if (freeProduct){
+      /* Legacy free-mode flag: keep the paid panel hidden if an old backend reports it. */
       els.paymentsCard.hidden = true;
       els.mailCard.hidden = true;
       if (els.statPro) els.statPro.closest('.adm-stat').hidden = true;
@@ -268,8 +267,8 @@
       if (els.statRevenue) els.statRevenue.closest('.adm-stat').hidden = true;
       if (els.statAwaiting) els.statAwaiting.closest('.adm-stat').hidden = true;
       if (els.stats) els.stats.classList.add('adm-stats-free');
-      if (els.statCheckTile) els.statCheckTile.hidden = false;
     }
+    if (els.statCheckTile) els.statCheckTile.hidden = false;
     if (!functions){
       mode = 'server';
       els.tokenForm.hidden = true;

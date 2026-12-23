@@ -3,7 +3,7 @@
    Theme (light/dark), animated wordmark, nav + mobile menu,
    server-backed accounts (login/register/account menu), Fenn chatbot,
    scroll reveals, counters, countdowns and social proof.
-   CV data stays in this browser; optional accounts live on the Folio server.
+   CV data stays in this browser; accounts and Pro live on the Folio server.
    ============================================================ */
 (() => {
   'use strict';
@@ -223,7 +223,7 @@
     const base = document.title;
     const lines = [
       'Folio — Your CV deserves better',
-      'All 10 templates — free, no account needed',
+      'All 10 templates with Pro — €9.99 once',
       'Get shortlisted with Folio'
     ];
     let hiddenTimer = null;
@@ -513,7 +513,7 @@
         return;
       }
       const proActive = user.plan === 'pro';
-      const planLabel = 'All features unlocked';
+      const planLabel = freeSite ? 'All features unlocked' : proActive ? 'Folio Pro — active' : 'Free · 3 templates';
       slot.innerHTML = `<div class="fx-account">
         <button type="button" class="fx-account-btn" data-account-toggle aria-haspopup="true" aria-expanded="false" title="Account menu">
           <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
@@ -527,7 +527,7 @@
           </div>
           <span class="fx-account-plan${proActive || freeSite ? ' is-pro' : ''}">${icon(freeSite || proActive ? 'crown' : 'user')}${planLabel}</span>
           <a href="app.html">${icon('file')}Open editor</a>
-          <a href="templates.html">${icon('spark')}All 10 templates, free</a>
+          ${freeSite ? '' : `<a href="app.html?upgrade=1">${icon('crown')}${proActive ? 'Manage Pro' : 'Unlock Pro — €9.99'}</a>`}
           ${user.role === 'admin' ? `<a href="admin.html">${icon('shield')}Admin panel</a>` : ''}
           <a href="pricing.html">${icon('layers')}Plans &amp; pricing</a>
           <button type="button" data-auth-logout>${icon('logout')}Log out</button>
@@ -570,7 +570,7 @@
           <h3>Meet Fenn,<br>your unfair advantage.</h3>
           <ul>
             <li>${icon('check')}Sign in on any device — your name follows you</li>
-            <li>${icon('check')}All 10 templates and every accent, free</li>
+            <li>${icon('check')}All 10 templates and every accent with Pro</li>
             <li>${icon('check')}Your CV stays in this browser — never uploaded</li>
           </ul>
           <blockquote>&ldquo;Made my account, rebuilt my CV in 12 minutes, had an interview invite by Friday.&rdquo;<cite>— Noor, product designer</cite></blockquote>
@@ -581,7 +581,7 @@
             <button type="button" role="tab" data-auth-tab="register">Create account</button>
           </div>
           <h2 id="fxAuthTitle">Welcome back</h2>
-          <p class="fx-auth-sub" id="fxAuthSub">Log in to keep your name on every device. The CV builder is free either way.</p>
+          <p class="fx-auth-sub" id="fxAuthSub">Log in to unlock all 10 templates and keep your name on every device.</p>
           <form id="fxAuthForm" novalidate>
             <div class="fx-field" id="fxNameField" hidden>
               <label for="fxAuthName">Full name</label>
@@ -679,7 +679,7 @@
     $('#fxPassHint').hidden = !register;
     $('#fxAuthTitle').textContent = register ? 'Create your account' : 'Welcome back';
     $('#fxAuthSub').textContent = register
-      ? 'An account remembers your name. The builder is free with or without one.'
+      ? 'Pro unlocks all 10 templates, on every device.'
       : 'Log in to your free Folio account.';
     $('#fxAuthSubmit').textContent = register ? 'Create free account' : 'Log in';
     $('#fxAuthFoot').innerHTML = register
@@ -746,53 +746,58 @@
      ============================================================ */
   const CHAT_KB = [
     {
-      id: 'price',
-      keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans', 'pay', 'paid'],
-      reply: 'Nothing. Folio is completely free \u2014 all 10 templates, every accent colour, unlimited CVs and watermark-free PDFs. No account, no card, no subscription, no trial that expires.'
-    },
-    {
-      id: 'why',
-      keys: ['why free', 'why is it free', 'catch', 'catch?', 'trick', 'scam', 'really free', 'hidden cost', 'later charge'],
-      reply: 'No catch. There is no payment page, no card field and nothing stored that could be charged later. It is a small project, so it stays free.'
-    },
-    {
-      id: 'pro',
-      keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get', 'premium'],
-      reply: 'There is no Pro tier any more \u2014 everything that used to be Pro is simply on. All 10 templates, every accent, clean PDFs, unlimited downloads.'
-    },
-    {
       id: 'code',
-      keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key'],
-      reply: 'No codes needed. Everything is unlocked the moment the editor loads.'
+      keys: ['code', 'coupon', 'voucher', 'promo', 'redeem', 'license', 'key', 'free pro'],
+      reply: 'No codes or keys needed. Create a free account, pay €9.99 once by Revolut or bank transfer, submit the reference, and Pro activates on your account.'
     },
     {
       id: 'refund',
-      keys: ['refund', 'money back', 'guarantee', 'cancel', 'billing', 'invoice'],
-      reply: 'There is nothing to refund because nothing was charged. No card was ever collected.'
+      keys: ['refund', 'money back', 'guarantee', 'cancel'],
+      reply: 'Pro is €9.99 once, so there is no subscription to refund. If the same transfer went out twice, keep both references and the duplicate is returned in full.'
+    },
+    {
+      id: 'payment',
+      keys: ['checkout', 'card', 'credit card', 'creditcard', 'stripe', 'ideal', 'revolut', 'iban', 'transfer', 'bank', 'pay with', 'how do i pay', 'how to pay', 'payment', 'pay'],
+      reply: 'Pay by Revolut or a normal bank transfer — no card field, nothing stored. Open the editor, pick a locked template, and the paywall gives you the amount, the account details and a payment reference.'
+    },
+    {
+      id: 'price',
+      keys: ['price', 'pricing', 'cost', 'how much', 'eur', 'euro', '\u20ac', 'dollar', 'fee', 'subscription', 'monthly', 'plan', 'plans'],
+      reply: '€9.99 once. Signed out you get 3 templates and downloads with a small footer watermark; Pro opens all 10 templates, every accent and clean PDFs. No subscription, no renewals.'
+    },
+    {
+      id: 'pro',
+      keys: ['pro', 'upgrade', 'unlock', 'watermark', 'what do i get'],
+      reply: 'Pro is €9.99 once, tied to your Folio account: all 10 templates, every accent colour and watermark-free PDFs. Pay by Revolut or bank transfer, submit the reference, and it switches on after verification. Nothing to cancel.'
+    },
+    {
+      id: 'free',
+      keys: ['free', 'trial', 'cost nothing', 'start'],
+      reply: 'Signed out: 3 templates (Premium, Editorial, ATS), the full editor, live A4 preview, JSON backups and PDF downloads with a small footer watermark. Pro removes the watermark and unlocks all 10 templates plus every accent.'
     },
     {
       id: 'templates',
       keys: ['template', 'theme', 'design', 'layout', 'ats', 'modern', 'bold', 'minimal', 'elegant', 'tech', 'executive', 'creative', 'editorial', 'premium'],
-      reply: 'Ten templates, all free: Premium, Editorial, ATS, Modern, Bold, Minimal, Elegant, Tech, Executive and Creative. Same CV data, A4, instant switching.'
+      reply: 'Ten templates: Premium, Editorial and ATS work without an account. Modern, Bold, Minimal, Elegant, Tech, Executive and Creative are part of Pro. Same CV data, A4, instant switching.'
     },
     {
       id: 'pdf',
       keys: ['pdf', 'download', 'print', 'export', 'a4', 'save', 'paper'],
-      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Every export is watermark-free.'
+      reply: 'Click Download PDF in the editor, then Open print window. Choose "Save as PDF" as destination, A4, margins None, and turn on Background graphics. Signed out the PDF carries a small footer watermark; Pro removes it.'
     },
     {
       id: 'privacy',
       keys: ['privacy', 'private', 'data', 'safe', 'secure', 'stored', 'store', 'gdpr', 'track', 'tracking', 'server'],
-      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, no upload. An account is optional and stores only your name, email and a salted password hash. Export a backup before clearing browser data.'
+      reply: 'Your CV never leaves this browser. It lives in local storage \u2014 no analytics, no tracking, and your CV is never uploaded. An account stores only your name, email, a salted password hash and your payment references, so Pro and your name follow you across devices. Export a backup before clearing browser data.'
     },
     {
       id: 'account',
       keys: ['account', 'login', 'log in', 'sign in', 'register', 'sign up', 'signup', 'password', 'forgot'],
-      reply: 'An account is optional \u2014 everything works without one. Log in from the header if you want your name remembered on this site. Passwords are stored as salted scrypt hashes with an HttpOnly session cookie.'
+      reply: 'Click Log in in the header to create a free account or sign in. Pro unlocks all 10 templates and every accent, and passwords are stored as salted scrypt hashes with an HttpOnly session cookie. Your CV stays in this browser.'
     },
     {
       id: 'dark',
-      keys: ['dark', 'light', 'mode', 'toggle', 'appearance'],
+      keys: ['dark', 'light', 'mode', 'toggle', 'theme', 'appearance'],
       reply: 'Tap the sun or moon icon in the header to switch between light and dark mode. Folio remembers your choice in this browser across every page.'
     },
     {
@@ -803,7 +808,7 @@
     {
       id: 'contact',
       keys: ['human', 'support', 'contact', 'person', 'email you', 'call'],
-      reply: 'I can help with templates, PDFs, privacy and accounts right here. There is no support inbox to chase \u2014 ask me and I will point you at the right button.'
+      reply: 'I can help with pricing, Pro, templates, PDFs, privacy and accounts right here. For anything I cannot answer, the payment reference on your receipt is the fastest thing to quote.'
     },
     {
       id: 'thanks',
@@ -813,11 +818,11 @@
     {
       id: 'greeting',
       keys: ['hi', 'hello', 'hey', 'yo', 'sup', 'morning', 'hiya'],
-      reply: 'Hey! I am Fenn, the Folio fox. Ask me about templates, PDF exports, privacy or accounts \u2014 all of it is free.'
+      reply: 'Hey! I am Fenn, the Folio fox. Ask me about pricing, Pro, templates, PDF exports, privacy, accounts or payments.'
     }
   ];
-  const CHAT_CHIPS = ['Is it really free?', 'Which templates can I use?', 'How do I export a clean PDF?', 'Where is my CV stored?', 'Do I need an account?'];
-  const CHAT_FALLBACK = 'Good question \u2014 I am a small fox with a fixed playbook. I can help with templates, PDFs, privacy and accounts. Try one of the quick questions below.';
+  const CHAT_CHIPS = ['How much is Pro?', 'How do I pay?', 'Which templates are free?', 'How do I export a clean PDF?', 'Where is my CV stored?'];
+  const CHAT_FALLBACK = 'Good question \u2014 I am a small fox with a fixed playbook. I can help with pricing, Pro, templates, PDFs, privacy, accounts and payments. Try one of the quick questions below.';
 
   let chatEl = null;
   let chatFab = null;
@@ -865,7 +870,7 @@
       <div class="fx-chat-log" id="fxChatLog" role="log" aria-live="polite" aria-label="Conversation"></div>
       <div class="fx-chat-chips" id="fxChatChips"></div>
       <form class="fx-chat-form" id="fxChatForm" autocomplete="off">
-        <input id="fxChatInput" type="text" maxlength="300" placeholder="Ask about templates, PDFs, privacy…" aria-label="Message Fenn">
+        <input id="fxChatInput" type="text" maxlength="300" placeholder="Ask about pricing, Pro, PDFs…" aria-label="Message Fenn">
         <button type="submit" class="fx-chat-send" aria-label="Send message">${icon('send')}</button>
       </form>`;
     document.body.appendChild(chatEl);
@@ -915,7 +920,7 @@
       if (open){
         if (!chatGreeted){
           chatGreeted = true;
-          addMessage('bot', 'Hi, I\u2019m Fenn — the Folio fox. I can explain templates, PDF exports, privacy and accounts. All of it is free. What do you want to know?');
+          addMessage('bot', 'Hi, I\u2019m Fenn — the Folio fox. I can explain pricing, templates, Pro, PDF exports, privacy, accounts and payments. What do you want to know?');
         }
         setTimeout(() => { const input = $('#fxChatInput'); if (input && window.innerWidth > 520) input.focus(); }, 180);
         scrollLog();

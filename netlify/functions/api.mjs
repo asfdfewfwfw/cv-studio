@@ -14,7 +14,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const REF_RE = /^REV-[A-F0-9]{8}$/;
 
 /* Human CV-check packages sold on check.html. Paid by hand through the
-   Revolut reference flow below; the builder itself stays free. */
+   Revolut reference flow below; the builder has its own Pro tier. */
 const CHECK_PACKAGES = {
   check:   { id: 'check',   label: 'Check',        amountCents: 1500, amountLabel: '\u20ac15', turnaround: 'Binnen 24 uur' },
   rewrite: { id: 'rewrite', label: 'Herschrijven', amountCents: 2900, amountLabel: '\u20ac29', turnaround: 'Binnen 24 uur' },
@@ -355,12 +355,13 @@ export default async (req) => {
     return json({
       ok: true,
       service: 'folio',
-      free: true,
+      free: false,
       accounts: true,
-      paid: false,
+      paid: true,
       proBundle: 'static',
       runtime: 'netlify',
-      mail: Boolean(RESEND_KEY)
+      mail: Boolean(RESEND_KEY),
+      price: pricePayload()
     });
   }
 
@@ -440,21 +441,16 @@ export default async (req) => {
     return json({ ok: true }, 200, { 'set-cookie': clearCookie });
   }
 
-  /* Folio is free: the paid tier is retired, so the checkout reports that
-     instead of quoting a price nobody can pay. */
   if (path === '/api/billing' && req.method === 'GET') {
     const found = await currentUser(req);
     if (!found) return json({ error: 'Not signed in.' }, 401);
     return json({
       ok: true,
-      free: true,
       user: publicUser(found.user),
-      payments: await userPayments(found.user)
+      payments: await userPayments(found.user),
+      revolut: { ...REVOLUT, ...pricePayload() },
+      price: pricePayload()
     });
-  }
-
-  if (path.startsWith('/api/billing/revolut/') && req.method === 'POST') {
-    return json({ error: 'Folio is free — there is nothing to buy.' }, 410);
   }
 
   if (path === '/api/billing/revolut/start' && req.method === 'POST') {
