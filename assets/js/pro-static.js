@@ -47,7 +47,7 @@
             <h1 class="cvb-name">${esc(p.name) || 'Your name'}</h1>
             ${has(p.role) ? `<p class="cvb-role">${esc(p.role)}</p>` : ''}
           </div>
-          ${state.photo ? `<div class="cvb-photo"><img src="${state.photo}" alt=""></div>` : ''}
+          ${state.photo ? `<div class="cvb-photo"><img src="${state.photo}" alt=""></div>` : `<div class="cvb-mono">${esc(initials(p.name))}</div>`}
         </div>
         ${contact.length ? `<p class="cvb-contact">${contact.map(c => `<span>${esc(c)}</span>`).join('')}</p>` : ''}
       </header>

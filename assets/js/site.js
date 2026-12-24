@@ -142,7 +142,26 @@
     return parts.slice(0, 2).map(w => w[0]).join('').toUpperCase();
   }
 
-  window.FolioUI = { icon, foxMark, fenn, initials };
+  const CV_STORAGE_KEY = 'folio.cv.v1';
+  const PHOTO_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+  function readProfilePhoto(){
+    try {
+      const raw = JSON.parse(localStorage.getItem(CV_STORAGE_KEY) || 'null');
+      const photo = raw && raw.photo;
+      return typeof photo === 'string' && PHOTO_RE.test(photo) && photo.length < 2_000_000 ? photo : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function avatarHTML(name){
+    const photo = readProfilePhoto();
+    if (photo) return `<span class="fx-avatar" aria-hidden="true"><img src="${photo}" alt=""></span>`;
+    return `<span class="fx-avatar" aria-hidden="true">${esc(initials(name))}</span>`;
+  }
+
+  window.FolioUI = { icon, foxMark, fenn, initials, avatarHTML, readProfilePhoto };
 
   /* ============================================================
      2. THEME (light / dark)
@@ -298,7 +317,7 @@
       const links = $$('.site-links a').map(a => `<a href="${esc(a.getAttribute('href'))}">${esc(a.textContent.trim())}</a>`).join('');
       const user = currentUser();
       const account = user
-        ? `<div class="fx-mobile-user"><span class="fx-avatar">${esc(initials(user.name))}</span><span><b>${esc(user.name)}</b><small>${esc(user.email)}</small></span></div>
+        ? `<div class="fx-mobile-user">${avatarHTML(user.name)}<span><b>${esc(user.name)}</b><small>${esc(user.email)}</small></span></div>
            <a class="btn btn-soft btn-lg" href="app.html">Open editor ${icon('arrow-right')}</a>
            <button type="button" class="btn btn-ghost btn-lg" data-auth-logout>${icon('logout')}Log out</button>`
         : `<button type="button" class="btn btn-soft btn-lg" data-auth-open="login">${icon('user')}Log in</button>
@@ -516,13 +535,13 @@
       const planLabel = freeSite ? 'All features unlocked' : proActive ? 'Folio Pro — active' : 'Free · 3 templates';
       slot.innerHTML = `<div class="fx-account">
         <button type="button" class="fx-account-btn" data-account-toggle aria-haspopup="true" aria-expanded="false" title="Account menu">
-          <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
+          ${avatarHTML(user.name)}
           <span class="fx-account-name">${esc(user.name.split(/\s+/)[0])}</span>
           ${icon('chevron-down', 'fx-account-chev')}
         </button>
         <div class="fx-account-menu" hidden>
           <div class="fx-account-head">
-            <span class="fx-avatar" aria-hidden="true">${esc(initials(user.name))}</span>
+            ${avatarHTML(user.name)}
             <span><b>${esc(user.name)}</b><small>${esc(user.email)}</small></span>
           </div>
           <span class="fx-account-plan${proActive || freeSite ? ' is-pro' : ''}">${icon(freeSite || proActive ? 'crown' : 'user')}${planLabel}</span>
@@ -1131,10 +1150,19 @@
   initSocialProof();
   initSmoothAnchors();
 
+  let lastAvatarPhoto = readProfilePhoto();
+  const syncAvatarPhoto = () => {
+    const photo = readProfilePhoto();
+    if (photo === lastAvatarPhoto) return;
+    lastAvatarPhoto = photo;
+    updateAuthUI();
+  };
+  document.addEventListener('folio:photo', syncAvatarPhoto);
   window.addEventListener('storage', e => {
     if (e.key === THEME_KEY){
       const val = e.newValue === 'dark' ? 'dark' : 'light';
       applyTheme(val, false);
     }
+    if (e.key === CV_STORAGE_KEY) syncAvatarPhoto();
   });
 })();

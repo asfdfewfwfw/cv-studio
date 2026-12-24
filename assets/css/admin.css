@@ -109,7 +109,7 @@ html[data-theme="dark"] .adm-stat-warn b{ color:var(--accent-2); }
 .adm-table tbody tr:last-child td{ border-bottom:0; }
 .adm-table tbody tr:hover{ background:color-mix(in srgb, var(--accent) 5%, transparent); }
 .adm-right{ text-align:right; }
-.adm-mono{ font-family:ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:.74rem; letter-spacing:.01em; }
+.adm-mono{ font-family:var(--mono); font-size:.74rem; letter-spacing:.01em; }
 .adm-strong{ font-weight:650; }
 .adm-muted{ color:var(--muted); }
 .adm-note{ display:block; color:var(--muted); font-size:.72rem; margin-top:2px; max-width:240px; overflow-wrap:anywhere; }
@@ -146,7 +146,7 @@ html[data-theme="dark"] .adm-badge-admin{ color:#13203a; }
 .adm-result-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .adm-details{ margin-top:6px; max-width:340px; }
 .adm-details summary{ cursor:pointer; font-size:.72rem; font-weight:650; color:var(--accent-ink); }
-.adm-details pre{ margin:6px 0 0; padding:8px 10px; max-height:190px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:.68rem; line-height:1.55; color:var(--ink-2); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; }
+.adm-details pre{ margin:6px 0 0; padding:8px 10px; max-height:190px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--mono); font-size:.68rem; line-height:1.55; color:var(--ink-2); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; }
 .adm-subline{ display:block; margin-top:3px; font-size:.7rem; color:var(--muted); max-width:300px; overflow-wrap:anywhere; }
 .adm-badge-rejected{ color:var(--danger); background:rgba(165,69,63,.09); border-color:rgba(165,69,63,.3); }
 #admCheck .adm-mono{ white-space:nowrap; }

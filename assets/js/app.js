@@ -338,14 +338,22 @@ let payPoll = null;
   }
 
   function photoBlock(){
+    const hasPhoto = !!state.photo;
     return `<div class="photo-row">
-      <div class="photo-prev">${state.photo ? `<img src="${state.photo}" alt="Profile photo">` : esc(initials(state.person.name))}</div>
+      <button type="button" class="photo-prev" data-action="pick-photo" title="${hasPhoto ? 'Change' : 'Choose'} profile photo" aria-label="${hasPhoto ? 'Change' : 'Choose'} profile photo">
+        ${hasPhoto ? `<img src="${state.photo}" alt="Profile photo">` : esc(initials(state.person.name))}
+      </button>
       <div class="photo-actions">
-        <button type="button" class="btn btn-ghost" data-action="pick-photo">Choose photo</button>
-        ${state.photo ? '<button type="button" class="btn btn-danger" data-action="clear-photo">Remove</button>' : ''}
-        <span class="hint">Optional · shown in templates with a photo slot (Premium, Modern, Bold, Tech, Executive, Creative). Stored locally.</span>
+        <span class="photo-title">Profile photo</span>
+        <div class="photo-btns">
+          <button type="button" class="btn btn-ghost" data-action="pick-photo">${hasPhoto ? 'Change photo' : 'Choose photo'}</button>
+          ${hasPhoto ? '<button type="button" class="btn btn-danger" data-action="clear-photo">Remove</button>' : ''}
+        </div>
+        <span class="hint">${hasPhoto
+          ? 'Shown on Premium, Modern, Bold, Tech, Executive and Creative. Included in your PDF and backup; stored only in this browser.'
+          : 'Optional · appears on Premium, Modern, Bold, Tech, Executive and Creative. Stored only in this browser.'}</span>
       </div>
-      <input type="file" id="photoInput" accept="image/*" hidden>
+      <input type="file" id="photoInput" class="photo-input" accept="image/*" tabindex="-1" aria-hidden="true">
     </div>`;
   }
 
@@ -861,6 +869,7 @@ let payPoll = null;
   function saveNow(){
     if (saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
     const result = saveState();
+    document.dispatchEvent(new CustomEvent('folio:photo'));
     setSaveStatus(result === 'fail' ? 'error' : 'ok');
     if (result === 'fail') toast('Save failed — browser storage is full or blocked. Export a backup.');
     else if (result === 'nophoto') toast('The photo did not fit in storage. The rest of your CV was saved.');
@@ -881,6 +890,7 @@ let payPoll = null;
     clearTimeout(saveTimer);
     saveTimer = null;
     saveState();
+    document.dispatchEvent(new CustomEvent('folio:photo'));
   }
 
   function toast(msg){
@@ -1079,8 +1089,9 @@ let payPoll = null;
      10. PHOTO, BACKUP & IMPORT
      ============================================================ */
   function handlePhoto(file){
-    if (!file.type.startsWith('image/')){ toast('Choose an image file.'); return; }
+    if (!file || !file.type.startsWith('image/')){ toast('Choose an image file.'); return; }
     if (file.size > MAX_PHOTO_BYTES){ toast('That image is too large (max. 25 MB).'); return; }
+    const replacing = !!state.photo;
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -1097,7 +1108,7 @@ let payPoll = null;
       URL.revokeObjectURL(url);
       markOwn();
       renderEditor(); renderPreview(); saveNow();
-      toast('Photo added.');
+      toast(replacing ? 'Profile photo updated.' : 'Profile photo added.');
     };
     img.onerror = () => { URL.revokeObjectURL(url); toast('That image could not be read.'); };
     img.src = url;
@@ -1919,7 +1930,7 @@ let payPoll = null;
   td { font-weight: 600; }
   .note { margin-top: 26px; font-size: 13px; color: #667085; line-height: 1.6; }
   .foot { margin-top: 30px; padding-top: 16px; border-top: 1px solid #e6e3da; font-size: 12px; color: #667085; display: flex; justify-content: space-between; gap: 18px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .mono { font-family: var(--mono); }
   @media print { .sheet { padding: 0; } }
 </style></head><body><div class="sheet">
   <header>
